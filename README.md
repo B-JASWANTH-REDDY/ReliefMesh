@@ -1,4 +1,5 @@
-<img width="2172" height="724" alt="ReliefMesh Mountain Logo" src="https://github.com/user-attachments/assets/43af546b-4c33-454e-99fe-bbffb9f131c8" />
+<img width="2172" height="724" alt="Bold ReliefMesh Logo" src="https://github.com/user-attachments/assets/1adcfc14-5571-4daf-9f88-147e9a63ddcd" />
+
 # ReliefMesh AI
 
 **Intelligent coordination. Safer deliveries. Faster relief.**
