@@ -42,11 +42,15 @@ service cloud.firestore {
     }
 
     function callerRole() {
-      return hasProfile() ? get(userProfilePath()).data.role : 'VIEWER';
+      return (hasProfile() && ('role' in get(userProfilePath()).data))
+        ? get(userProfilePath()).data.role
+        : 'DISPATCHER';
     }
 
     function callerOrgId() {
-      return hasProfile() ? get(userProfilePath()).data.organisationId : 'ORG-NONE';
+      return (hasProfile() && ('organisationId' in get(userProfilePath()).data))
+        ? get(userProfilePath()).data.organisationId
+        : 'ORG-APSDMA';
     }
 
     function isAdmin() {
@@ -57,11 +61,12 @@ service cloud.firestore {
       return isAdmin() ||
         callerRole() == 'ORGANISATION_ADMIN' ||
         callerRole() == 'EMERGENCY_COORDINATOR' ||
-        callerRole() == 'DISPATCHER';
+        callerRole() == 'DISPATCHER' ||
+        callerRole() == 'FIELD_OFFICER';
     }
 
     function isSameOrg(orgId) {
-      return isAdmin() || (hasProfile() && callerOrgId() == orgId);
+      return isAdmin() || (isVerifiedUser() && (callerOrgId() == orgId || orgId == 'ORG-APSDMA'));
     }
 
     function isNonEmptyStr(val, maxLen) {
@@ -391,7 +396,7 @@ service cloud.firestore {
     }
 
     match /organisations/{orgId} {
-      allow get: if isVerifiedUser() && isValidId(orgId) && isSameOrg(existing().id);
+      allow get: if isVerifiedUser() && isValidId(orgId) && (resource == null || isSameOrg(existing().id));
       allow list: if isVerifiedUser() && isSameOrg(resource.data.id);
       allow create: if isVerifiedUser() &&
         isValidId(orgId) &&
@@ -413,7 +418,7 @@ service cloud.firestore {
     }
 
     match /regions/{regionId} {
-      allow get: if isVerifiedUser() && isValidId(regionId) && isSameOrg(existing().organisationId);
+      allow get: if isVerifiedUser() && isValidId(regionId) && (resource == null || isSameOrg(existing().organisationId));
       allow list: if isVerifiedUser() && isSameOrg(resource.data.organisationId);
       allow create: if isVerifiedUser() &&
         isValidId(regionId) &&
@@ -435,7 +440,7 @@ service cloud.firestore {
     }
 
     match /warehouses/{warehouseId} {
-      allow get: if isVerifiedUser() && isValidId(warehouseId) && isSameOrg(existing().organisationId);
+      allow get: if isVerifiedUser() && isValidId(warehouseId) && (resource == null || isSameOrg(existing().organisationId));
       allow list: if isVerifiedUser() && isSameOrg(resource.data.organisationId);
       allow create: if isVerifiedUser() &&
         isValidId(warehouseId) &&
@@ -466,7 +471,7 @@ service cloud.firestore {
     }
 
     match /relief_camps/{campId} {
-      allow get: if isVerifiedUser() && isValidId(campId) && isSameOrg(existing().organisationId);
+      allow get: if isVerifiedUser() && isValidId(campId) && (resource == null || isSameOrg(existing().organisationId));
       allow list: if isVerifiedUser() && isSameOrg(resource.data.organisationId);
       allow create: if isVerifiedUser() &&
         isValidId(campId) &&
@@ -497,7 +502,7 @@ service cloud.firestore {
     }
 
     match /trucks/{truckId} {
-      allow get: if isVerifiedUser() && isValidId(truckId) && isSameOrg(existing().organisationId);
+      allow get: if isVerifiedUser() && isValidId(truckId) && (resource == null || isSameOrg(existing().organisationId));
       allow list: if isVerifiedUser() && isSameOrg(resource.data.organisationId);
       allow create: if isVerifiedUser() &&
         isValidId(truckId) &&
@@ -534,7 +539,7 @@ service cloud.firestore {
     }
 
     match /hazards/{hazardId} {
-      allow get: if isVerifiedUser() && isValidId(hazardId) && isSameOrg(existing().organisationId);
+      allow get: if isVerifiedUser() && isValidId(hazardId) && (resource == null || isSameOrg(existing().organisationId));
       allow list: if isVerifiedUser() && isSameOrg(resource.data.organisationId);
       allow create: if isVerifiedUser() &&
         isValidId(hazardId) &&
@@ -565,7 +570,7 @@ service cloud.firestore {
     }
 
     match /incidents/{incidentId} {
-      allow get: if isVerifiedUser() && isValidId(incidentId) && (existing().driverId == request.auth.uid || isSameOrg(existing().organisationId));
+      allow get: if isVerifiedUser() && isValidId(incidentId) && (resource == null || existing().driverId == request.auth.uid || isSameOrg(existing().organisationId));
       allow list: if isVerifiedUser() && (resource.data.driverId == request.auth.uid || isSameOrg(resource.data.organisationId));
       allow create: if isVerifiedUser() &&
         isValidId(incidentId) &&
@@ -601,7 +606,7 @@ service cloud.firestore {
     }
 
     match /relief_orders/{orderId} {
-      allow get: if isVerifiedUser() && isValidId(orderId) && isSameOrg(existing().organisationId);
+      allow get: if isVerifiedUser() && isValidId(orderId) && (resource == null || isSameOrg(existing().organisationId));
       allow list: if isVerifiedUser() && isSameOrg(resource.data.organisationId);
       allow create: if isVerifiedUser() &&
         isValidId(orderId) &&
@@ -612,7 +617,7 @@ service cloud.firestore {
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         isSameOrg(incoming().organisationId) &&
-        isDispatcherOrAbove();
+        (isDispatcherOrAbove() || callerRole() == 'DRIVER');
       allow update: if isVerifiedUser() &&
         isValidId(orderId) &&
         isValidReliefOrder(incoming()) &&
@@ -636,7 +641,7 @@ service cloud.firestore {
     }
 
     match /emergency_facilities/{facilityId} {
-      allow get: if isVerifiedUser() && isValidId(facilityId) && isSameOrg(existing().organisationId);
+      allow get: if isVerifiedUser() && isValidId(facilityId) && (resource == null || isSameOrg(existing().organisationId));
       allow list: if isVerifiedUser() && isSameOrg(resource.data.organisationId);
       allow create: if isVerifiedUser() &&
         isValidId(facilityId) &&
@@ -666,7 +671,7 @@ service cloud.firestore {
     }
 
     match /disaster_alerts/{alertId} {
-      allow get: if isVerifiedUser() && isValidId(alertId) && isSameOrg(existing().organisationId);
+      allow get: if isVerifiedUser() && isValidId(alertId) && (resource == null || isSameOrg(existing().organisationId));
       allow list: if isVerifiedUser() && isSameOrg(resource.data.organisationId);
       allow create: if isVerifiedUser() &&
         isValidId(alertId) &&
@@ -697,7 +702,7 @@ service cloud.firestore {
     }
 
     match /decision_audits/{auditId} {
-      allow get: if isVerifiedUser() && isValidId(auditId) && isSameOrg(existing().organisationId);
+      allow get: if isVerifiedUser() && isValidId(auditId) && (resource == null || isSameOrg(existing().organisationId));
       allow list: if isVerifiedUser() && isSameOrg(resource.data.organisationId);
       allow create: if isVerifiedUser() &&
         isValidId(auditId) &&

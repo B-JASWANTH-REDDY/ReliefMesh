@@ -1050,13 +1050,17 @@ function ReliefMeshShell() {
           if (verdict === 'BLOCKED') {
             throw new Error('Safety Governor blocked this dispatch proposal.');
           }
+          const targetWarehouseId =
+            params.overrideWarehouseId || activePendingProposal.originWarehouseId;
+          const originWh = activeWarehouses.find((w) => w.id === targetWarehouseId);
           const { orderId } = await commitDispatchTransactionInFirestore({
             uid: firebaseAuth.user.uid,
             actorRole: firebaseAuth.profile.role,
             organisationId: effectiveOrgId,
             regionId: activeRegion.id,
-            originWarehouseId: params.overrideWarehouseId || activePendingProposal.originWarehouseId,
-            originWarehouseName: activePendingProposal.originWarehouseName,
+            originWarehouseId: targetWarehouseId,
+            originWarehouseName: originWh?.name || activePendingProposal.originWarehouseName,
+            originWarehouse: originWh,
             destinationCampId: activePendingProposal.destinationCampId,
             destinationCampName: activePendingProposal.destinationCampName,
             truckId: params.overrideTruckId || activePendingProposal.truckId,
@@ -1098,6 +1102,7 @@ function ReliefMeshShell() {
     },
     [
       activePendingProposal,
+      activeWarehouses,
       isDemo,
       firebaseAuth.user,
       firebaseAuth.profile,
@@ -1243,8 +1248,18 @@ function ReliefMeshShell() {
       setBannerError(null);
       try {
         if (!isDemo) {
+          if (!firebaseAuth.user) {
+            throw new Error('Sign in with Google to update live Firestore warehouse status.');
+          }
           const wh = activeWarehouses.find((w) => w.id === warehouseId);
-          if (wh) await toggleWarehouseStatusInFirestore(warehouseId, wh.status);
+          if (wh) {
+            await toggleWarehouseStatusInFirestore(warehouseId, wh.status, {
+              uid: firebaseAuth.user.uid,
+              organisationId: effectiveOrgId,
+              regionId: activeRegion.id,
+              fallbackWarehouse: wh,
+            });
+          }
           return;
         }
         const next = await toggleWarehouseApi(warehouseId, settings.operatorRole);
@@ -1253,7 +1268,15 @@ function ReliefMeshShell() {
         setBannerError(err instanceof Error ? err.message : 'Warehouse status update failed.');
       }
     },
-    [isDemo, activeWarehouses, settings.operatorRole, setWorldCache],
+    [
+      isDemo,
+      firebaseAuth.user,
+      activeWarehouses,
+      effectiveOrgId,
+      activeRegion.id,
+      settings.operatorRole,
+      setWorldCache,
+    ],
   );
 
   const handleAdjustStock = useCallback(
@@ -1261,7 +1284,19 @@ function ReliefMeshShell() {
       setBannerError(null);
       try {
         if (!isDemo) {
-          await adjustWarehouseStockInFirestore({ warehouseId, supplyKey, delta });
+          if (!firebaseAuth.user) {
+            throw new Error('Sign in with Google to adjust live Firestore warehouse inventory.');
+          }
+          const wh = activeWarehouses.find((w) => w.id === warehouseId);
+          await adjustWarehouseStockInFirestore({
+            warehouseId,
+            supplyKey,
+            delta,
+            uid: firebaseAuth.user.uid,
+            organisationId: effectiveOrgId,
+            regionId: activeRegion.id,
+            fallbackWarehouse: wh,
+          });
           return;
         }
         const next = await adjustWarehouseStockApi(
@@ -1275,7 +1310,15 @@ function ReliefMeshShell() {
         setBannerError(err instanceof Error ? err.message : 'Stock adjustment rejected.');
       }
     },
-    [isDemo, settings.operatorRole, setWorldCache],
+    [
+      isDemo,
+      firebaseAuth.user,
+      activeWarehouses,
+      effectiveOrgId,
+      activeRegion.id,
+      settings.operatorRole,
+      setWorldCache,
+    ],
   );
 
   const handleTruckDelivered = useCallback(

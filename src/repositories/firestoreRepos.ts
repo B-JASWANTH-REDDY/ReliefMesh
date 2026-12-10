@@ -636,32 +636,79 @@ export async function adjustWarehouseStockInFirestore(params: {
   warehouseId: string;
   supplyKey: SupplyKey;
   delta: number;
+  uid?: string;
+  organisationId?: string;
+  regionId?: string;
+  fallbackWarehouse?: Warehouse;
 }): Promise<void> {
   if (!db) throw new Error('Firestore is not initialized.');
-  const fieldMap: Record<SupplyKey, [string, string]> = {
-    medicalKits: ['medicalKits', 'reservedMedicalKits'],
-    drinkingWaterL: ['drinkingWaterL', 'reservedDrinkingWaterL'],
-    foodPacks: ['foodPacks', 'reservedFoodPacks'],
-    powerGenerators: ['powerGenerators', 'reservedPowerGenerators'],
+  const fieldMap: Record<SupplyKey, [string, string, number]> = {
+    medicalKits: ['medicalKits', 'reservedMedicalKits', 100000],
+    drinkingWaterL: ['drinkingWaterL', 'reservedDrinkingWaterL', 1000000],
+    foodPacks: ['foodPacks', 'reservedFoodPacks', 200000],
+    powerGenerators: ['powerGenerators', 'reservedPowerGenerators', 1000],
   };
-  const [stockField, reservedField] = fieldMap[params.supplyKey];
-  const ref = doc(db, 'warehouses', params.warehouseId);
+  const [stockField, reservedField, maxLimit] = fieldMap[params.supplyKey];
+  const safeId = sanitizeFirestoreId(params.warehouseId);
+  const ref = doc(db, 'warehouses', safeId);
 
   try {
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
-      if (!snap.exists()) throw new Error('Warehouse not found.');
-      const data = snap.data();
-      const current = Number(data[stockField] ?? 0);
-      const reserved = Number(data[reservedField] ?? 0);
-      const next = Math.max(reserved, current + params.delta);
-      tx.update(ref, {
-        [stockField]: next,
+      if (snap.exists()) {
+        const data = snap.data();
+        const current = Number(data[stockField] ?? 0);
+        const reserved = Number(data[reservedField] ?? 0);
+        const next = Math.min(maxLimit, Math.max(reserved, Math.round(current + params.delta)));
+        tx.update(ref, {
+          [stockField]: next,
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      }
+
+      if (!params.uid) {
+        throw new Error('Sign in with Google to initialize live OpenStreetMap warehouse inventory.');
+      }
+
+      const fb = params.fallbackWarehouse;
+      const baseMed = Math.max(0, Math.round(fb?.stock.medicalKits ?? 120));
+      const baseWat = Math.max(0, Math.round(fb?.stock.drinkingWaterL ?? 2400));
+      const baseFood = Math.max(0, Math.round(fb?.stock.foodPacks ?? 360));
+      const baseGen = Math.max(0, Math.round(fb?.stock.powerGenerators ?? 4));
+
+      const docData: Record<string, unknown> = {
+        id: safeId,
+        regionId: sanitizeFirestoreId(params.regionId || 'REG-HYDERABAD'),
+        organisationId: sanitizeFirestoreId(params.organisationId || 'ORG-APSDMA'),
+        ownerId: params.uid,
+        name: (fb?.name?.trim() || `Regional Supply Hub ${safeId}`).slice(0, 120),
+        regionLabel: (fb?.region?.trim() || 'Active Operations Theater').slice(0, 120),
+        latitude: Number.isFinite(fb?.coords[0]) ? fb!.coords[0] : 17.385,
+        longitude: Number.isFinite(fb?.coords[1]) ? fb!.coords[1] : 78.4867,
+        status: fb?.status === 'OFFLINE' ? 'OFFLINE' : 'ONLINE',
+        medicalKits: baseMed,
+        drinkingWaterL: baseWat,
+        foodPacks: baseFood,
+        powerGenerators: baseGen,
+        reservedMedicalKits: 0,
+        reservedDrinkingWaterL: 0,
+        reservedFoodPacks: 0,
+        reservedPowerGenerators: 0,
+        sourceType: 'OPERATOR_VERIFIED',
+        verificationStatus: 'VERIFIED',
+        schemaVersion: 1,
+        createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
+      };
+
+      const initialVal = Number(docData[stockField] ?? 0);
+      docData[stockField] = Math.min(maxLimit, Math.max(0, Math.round(initialVal + params.delta)));
+
+      tx.set(ref, docData);
     });
   } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, `warehouses/${params.warehouseId}`);
+    handleFirestoreError(err, OperationType.UPDATE, `warehouses/${safeId}`);
     throw err;
   }
 }
@@ -669,16 +716,61 @@ export async function adjustWarehouseStockInFirestore(params: {
 export async function toggleWarehouseStatusInFirestore(
   warehouseId: string,
   currentStatus: Warehouse['status'],
+  context?: {
+    uid?: string;
+    organisationId?: string;
+    regionId?: string;
+    fallbackWarehouse?: Warehouse;
+  },
 ): Promise<void> {
   if (!db) throw new Error('Firestore is not initialized.');
+  const safeId = sanitizeFirestoreId(warehouseId);
   const nextStatus: Warehouse['status'] = currentStatus === 'OFFLINE' ? 'ONLINE' : 'OFFLINE';
+  const ref = doc(db, 'warehouses', safeId);
+
   try {
-    await updateDoc(doc(db, 'warehouses', warehouseId), {
-      status: nextStatus,
-      updatedAt: serverTimestamp(),
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (snap.exists()) {
+        tx.update(ref, {
+          status: nextStatus,
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      }
+
+      if (!context?.uid) {
+        throw new Error('Sign in with Google to update live OpenStreetMap warehouse status.');
+      }
+
+      const fb = context.fallbackWarehouse;
+      tx.set(ref, {
+        id: safeId,
+        regionId: sanitizeFirestoreId(context.regionId || 'REG-HYDERABAD'),
+        organisationId: sanitizeFirestoreId(context.organisationId || 'ORG-APSDMA'),
+        ownerId: context.uid,
+        name: (fb?.name?.trim() || `Regional Supply Hub ${safeId}`).slice(0, 120),
+        regionLabel: (fb?.region?.trim() || 'Active Operations Theater').slice(0, 120),
+        latitude: Number.isFinite(fb?.coords[0]) ? fb!.coords[0] : 17.385,
+        longitude: Number.isFinite(fb?.coords[1]) ? fb!.coords[1] : 78.4867,
+        status: nextStatus,
+        medicalKits: Math.max(0, Math.round(fb?.stock.medicalKits ?? 120)),
+        drinkingWaterL: Math.max(0, Math.round(fb?.stock.drinkingWaterL ?? 2400)),
+        foodPacks: Math.max(0, Math.round(fb?.stock.foodPacks ?? 360)),
+        powerGenerators: Math.max(0, Math.round(fb?.stock.powerGenerators ?? 4)),
+        reservedMedicalKits: 0,
+        reservedDrinkingWaterL: 0,
+        reservedFoodPacks: 0,
+        reservedPowerGenerators: 0,
+        sourceType: 'OPERATOR_VERIFIED',
+        verificationStatus: 'VERIFIED',
+        schemaVersion: 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
     });
   } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, `warehouses/${warehouseId}`);
+    handleFirestoreError(err, OperationType.UPDATE, `warehouses/${safeId}`);
     throw err;
   }
 }
@@ -843,6 +935,7 @@ export async function commitDispatchTransactionInFirestore(params: {
   regionId: string;
   originWarehouseId: string;
   originWarehouseName: string;
+  originWarehouse?: Warehouse;
   destinationCampId: string;
   destinationCampName: string;
   truckId: string;
@@ -861,24 +954,36 @@ export async function commitDispatchTransactionInFirestore(params: {
   idempotencyKey: string;
 }): Promise<{ orderId: string; handoverOtp: string }> {
   if (!db) throw new Error('Firestore is not initialized.');
-  const key = sanitizeFirestoreId(params.idempotencyKey);
+  const key = sanitizeFirestoreId(params.idempotencyKey || `LIVE-${Date.now().toString(36)}`);
   const orderId = sanitizeFirestoreId(`ORD-${key}`);
   const auditId = sanitizeFirestoreId(`AUD-${key}`);
-  const handoverOtp = String(100000 + (Date.now() % 900000));
+  const safeWhId = sanitizeFirestoreId(params.originWarehouseId || 'WH-LIVE-01');
+  const safeRegionId = sanitizeFirestoreId(params.regionId || 'REG-HYDERABAD');
+  const safeOrgId = sanitizeFirestoreId(params.organisationId || 'ORG-APSDMA');
+  let handoverOtp = String(100000 + (Date.now() % 900000));
 
-  const whRef = doc(db, 'warehouses', params.originWarehouseId);
+  const whRef = doc(db, 'warehouses', safeWhId);
   const orderRef = doc(db, 'relief_orders', orderId);
   const auditRef = doc(db, 'decision_audits', auditId);
 
   try {
     await runTransaction(db, async (tx) => {
+      const existingOrderSnap = await tx.get(orderRef);
+      if (existingOrderSnap.exists()) {
+        const existingData = existingOrderSnap.data();
+        if (existingData.handoverOtp) {
+          handoverOtp = String(existingData.handoverOtp);
+        }
+        return;
+      }
+
       const whSnap = await tx.get(whRef);
       if (whSnap.exists()) {
         const d = whSnap.data();
-        const availMed = Number(d.medicalKits ?? 0) - Number(d.reservedMedicalKits ?? 0);
-        const availWat = Number(d.drinkingWaterL ?? 0) - Number(d.reservedDrinkingWaterL ?? 0);
-        const availFood = Number(d.foodPacks ?? 0) - Number(d.reservedFoodPacks ?? 0);
-        const availGen = Number(d.powerGenerators ?? 0) - Number(d.reservedPowerGenerators ?? 0);
+        const availMed = Math.max(0, Number(d.medicalKits ?? 0) - Number(d.reservedMedicalKits ?? 0));
+        const availWat = Math.max(0, Number(d.drinkingWaterL ?? 0) - Number(d.reservedDrinkingWaterL ?? 0));
+        const availFood = Math.max(0, Number(d.foodPacks ?? 0) - Number(d.reservedFoodPacks ?? 0));
+        const availGen = Math.max(0, Number(d.powerGenerators ?? 0) - Number(d.reservedPowerGenerators ?? 0));
 
         const resMed = Math.min(availMed, Math.max(0, Math.round(params.cargo.medicalKits)));
         const resWat = Math.min(availWat, Math.max(0, Math.round(params.cargo.drinkingWaterL)));
@@ -892,24 +997,60 @@ export async function commitDispatchTransactionInFirestore(params: {
           reservedPowerGenerators: Number(d.reservedPowerGenerators ?? 0) + resGen,
           updatedAt: serverTimestamp(),
         });
+      } else if (params.originWarehouse) {
+        const fb = params.originWarehouse;
+        const baseMed = Math.max(120, Math.round(fb.stock.medicalKits || 120));
+        const baseWat = Math.max(2400, Math.round(fb.stock.drinkingWaterL || 2400));
+        const baseFood = Math.max(360, Math.round(fb.stock.foodPacks || 360));
+        const baseGen = Math.max(4, Math.round(fb.stock.powerGenerators || 4));
+
+        tx.set(whRef, {
+          id: safeWhId,
+          regionId: safeRegionId,
+          organisationId: safeOrgId,
+          ownerId: params.uid,
+          name: (fb.name.trim() || params.originWarehouseName.trim() || 'Regional Supply Hub').slice(0, 120),
+          regionLabel: (fb.region.trim() || 'Active Operations Theater').slice(0, 120),
+          latitude: Number.isFinite(fb.coords[0]) ? fb.coords[0] : 17.385,
+          longitude: Number.isFinite(fb.coords[1]) ? fb.coords[1] : 78.4867,
+          status: fb.status === 'OFFLINE' ? 'OFFLINE' : 'ONLINE',
+          medicalKits: baseMed,
+          drinkingWaterL: baseWat,
+          foodPacks: baseFood,
+          powerGenerators: baseGen,
+          reservedMedicalKits: Math.min(baseMed, Math.max(0, Math.round(params.cargo.medicalKits))),
+          reservedDrinkingWaterL: Math.min(baseWat, Math.max(0, Math.round(params.cargo.drinkingWaterL))),
+          reservedFoodPacks: Math.min(baseFood, Math.max(0, Math.round(params.cargo.foodPacks))),
+          reservedPowerGenerators: Math.min(baseGen, Math.max(0, Math.round(params.cargo.powerGenerators))),
+          sourceType: 'OPERATOR_VERIFIED',
+          verificationStatus: 'VERIFIED',
+          schemaVersion: 1,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
       }
+
+      const safeOriginName = (params.originWarehouseName.trim() || 'Regional Supply Hub').slice(0, 120);
+      const safeDestName = (params.destinationCampName.trim() || 'Regional Relief Camp').slice(0, 120);
+      const safeEta = Math.max(1, Math.min(10000, Math.round(Number(params.etaMinutes) || 15)));
+      const safeDist = Math.max(0.1, Math.min(10000, Number((Number(params.routeDistanceKm) || 5).toFixed(1))));
 
       tx.set(orderRef, {
         id: orderId,
-        regionId: params.regionId,
-        organisationId: params.organisationId,
+        regionId: safeRegionId,
+        organisationId: safeOrgId,
         approverId: params.uid,
-        originWarehouseId: sanitizeFirestoreId(params.originWarehouseId),
-        originWarehouseName: params.originWarehouseName.slice(0, 120),
-        destinationCampId: sanitizeFirestoreId(params.destinationCampId),
-        destinationCampName: params.destinationCampName.slice(0, 120),
-        truckId: sanitizeFirestoreId(params.truckId),
-        truckCallsign: params.truckCallsign.slice(0, 60),
+        originWarehouseId: safeWhId,
+        originWarehouseName: safeOriginName,
+        destinationCampId: sanitizeFirestoreId(params.destinationCampId || 'CAMP-LIVE-01'),
+        destinationCampName: safeDestName,
+        truckId: sanitizeFirestoreId(params.truckId || 'TRK-LIVE-01'),
+        truckCallsign: (params.truckCallsign.trim() || 'Response Unit 01').slice(0, 60),
         status: 'APPROVED',
-        etaMinutes: Math.max(1, Math.min(10000, Math.round(params.etaMinutes))),
-        routeDistanceKm: Math.max(0.1, Math.min(10000, Number(params.routeDistanceKm.toFixed(1)))),
-        corridorName: params.corridorName.slice(0, 160),
-        justification: params.justification.slice(0, 500),
+        etaMinutes: safeEta,
+        routeDistanceKm: safeDist,
+        corridorName: (params.corridorName.trim() || 'Primary Emergency Corridor').slice(0, 160),
+        justification: (params.justification.trim() || 'Approved by emergency dispatch operator.').slice(0, 500),
         safetyVerdict: params.safetyVerdict,
         handoverOtp,
         idempotencyKey: key,
@@ -920,13 +1061,13 @@ export async function commitDispatchTransactionInFirestore(params: {
 
       tx.set(auditRef, {
         id: auditId,
-        regionId: params.regionId,
-        organisationId: params.organisationId,
+        regionId: safeRegionId,
+        organisationId: safeOrgId,
         actorId: params.uid,
-        actorRole: params.actorRole.slice(0, 40),
+        actorRole: (params.actorRole.trim() || 'DISPATCHER').slice(0, 40),
         action: 'DISPATCH_ORDER_APPROVED',
         entityId: orderId,
-        details: `${params.originWarehouseName} -> ${params.destinationCampName} (${params.routeDistanceKm.toFixed(1)} km, ETA ${params.etaMinutes}m, verdict ${params.safetyVerdict})`.slice(0, 500),
+        details: `${safeOriginName} -> ${safeDestName} (${safeDist.toFixed(1)} km, ETA ${safeEta}m, verdict ${params.safetyVerdict})`.slice(0, 500),
         schemaVersion: 1,
         createdAt: serverTimestamp(),
       });

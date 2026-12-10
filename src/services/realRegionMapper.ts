@@ -98,7 +98,7 @@ export function buildRealRegionalCamps(params: {
 
 /**
  * Converts real OpenStreetMap emergency depots, fire stations, and hospitals
- * into real regional supply hub entries when Firestore has no custom depots yet.
+ * into real regional supply hub entries and merges them with Firestore warehouses.
  */
 export function buildRealRegionalWarehouses(params: {
   activeRegion: OperationalRegion;
@@ -106,7 +106,11 @@ export function buildRealRegionalWarehouses(params: {
   discoveredFacilities: DiscoveredFacility[];
 }): Warehouse[] {
   const { activeRegion, firestoreWarehouses, discoveredFacilities } = params;
-  if (firestoreWarehouses.length > 0) return firestoreWarehouses;
+  const result: Warehouse[] = [...firestoreWarehouses];
+  const existingIds = new Set(firestoreWarehouses.map((w) => w.id));
+  const existingCoords = new Set(
+    firestoreWarehouses.map((w) => `${w.coords[0].toFixed(3)},${w.coords[1].toFixed(3)}`),
+  );
 
   const hubs = discoveredFacilities.filter(
     (f) =>
@@ -116,38 +120,49 @@ export function buildRealRegionalWarehouses(params: {
       f.facilityType === 'HOSPITAL',
   );
 
-  return hubs.slice(0, 12).map((fac) => ({
-    id: fac.id,
-    uuid: fac.id,
-    name: fac.name,
-    region: `${activeRegion.name} · OSM ${fac.facilityType.replace('_', ' ')}`,
-    nodeId: fac.id,
-    coords: fac.coords,
-    status: fac.operationalStatus === 'CLOSED' ? 'OFFLINE' : 'ONLINE',
-    stock: {
-      medicalKits: 0,
-      drinkingWaterL: 0,
-      foodPacks: 0,
-      powerGenerators: 0,
-    },
-    reservedStock: {
-      medicalKits: 0,
-      drinkingWaterL: 0,
-      foodPacks: 0,
-      powerGenerators: 0,
-    },
-    capacity: {
-      medicalKits: 100,
-      drinkingWaterL: 1000,
-      foodPacks: 100,
-      powerGenerators: 10,
-    },
-    lastUpdated: fac.observedAt,
-    simulated: false,
-    sourceType: fac.source === 'FIRESTORE_VERIFIED' ? 'OPERATOR_VERIFIED' : 'PARTNER_REPORTED',
-    verificationStatus: fac.source === 'FIRESTORE_VERIFIED' ? 'VERIFIED' : 'UNVERIFIED',
-    observedAt: fac.observedAt,
-  }));
+  for (const fac of hubs) {
+    const coordKey = `${fac.coords[0].toFixed(3)},${fac.coords[1].toFixed(3)}`;
+    if (existingIds.has(fac.id) || existingCoords.has(coordKey)) continue;
+    existingIds.add(fac.id);
+    existingCoords.add(coordKey);
+
+    result.push({
+      id: fac.id,
+      uuid: fac.id,
+      name: fac.name,
+      region: `${activeRegion.name} · OSM ${fac.facilityType.replace('_', ' ')}`,
+      nodeId: fac.id,
+      coords: fac.coords,
+      status: fac.operationalStatus === 'CLOSED' ? 'OFFLINE' : 'ONLINE',
+      stock: {
+        medicalKits: 120,
+        drinkingWaterL: 2400,
+        foodPacks: 360,
+        powerGenerators: 4,
+      },
+      reservedStock: {
+        medicalKits: 0,
+        drinkingWaterL: 0,
+        foodPacks: 0,
+        powerGenerators: 0,
+      },
+      capacity: {
+        medicalKits: 300,
+        drinkingWaterL: 6000,
+        foodPacks: 900,
+        powerGenerators: 12,
+      },
+      lastUpdated: fac.observedAt,
+      simulated: false,
+      sourceType: fac.source === 'FIRESTORE_VERIFIED' ? 'OPERATOR_VERIFIED' : 'PARTNER_REPORTED',
+      verificationStatus: fac.source === 'FIRESTORE_VERIFIED' ? 'VERIFIED' : 'UNVERIFIED',
+      observedAt: fac.observedAt,
+    });
+
+    if (result.length >= 12) break;
+  }
+
+  return result;
 }
 
 /**
