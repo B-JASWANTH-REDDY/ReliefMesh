@@ -1,0 +1,2398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TheTrail — Explore</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #e5e7e9;
+      --ink-dark: #141619;
+      --ink-muted: #6c7278;
+      --glass-pill: rgba(182, 187, 188, 0.46);
+      --glass-pill-hover: rgba(164, 170, 172, 0.62);
+      --royal-blue: #0b2cf2;
+      --royal-blue-hover: #1436ff;
+      --accent-lime: #dbe846;
+      --accent-red: #e8554e;
+      --accent-amber: #e6c645;
+      --accent-green: #69c964;
+      --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-main);
+      background: var(--bg-canvas);
+      color: var(--ink-dark);
+    }
+
+    /* ==================== FULL VIEWPORT SHELL ==================== */
+    .app-viewport {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at 55% 32%, #eff1f2 0%, #e4e6e8 58%, #dbdee1 100%);
+    }
+
+    /* ==================== INTERACTIVE 3D RELIEF MAP ==================== */
+    .map-stage {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      cursor: grab;
+    }
+
+    .map-stage:active {
+      cursor: grabbing;
+    }
+
+    .map-transform {
+      position: absolute;
+      inset: 0;
+      transform-origin: center 44%;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #terrainCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .map-pins-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .map-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(124, 134, 126, 0.56) 0%, rgba(154, 164, 156, 0.25) 68%, rgba(255, 255, 255, 0.1) 100%);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+    }
+
+    .map-pin:hover,
+    .map-pin.active {
+      transform: translate(-50%, -50%) scale(1.18);
+      background: radial-gradient(circle, rgba(92, 114, 88, 0.72) 0%, rgba(138, 158, 134, 0.34) 72%, rgba(255, 255, 255, 0.22) 100%);
+    }
+
+    .map-pin-dot {
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .map-pin-num {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #1f2428;
+      text-shadow: 0 1px 4px rgba(255, 255, 255, 0.92);
+    }
+
+    /* ==================== TOP HEADER BAR ==================== */
+    .top-bar {
+      position: absolute;
+      top: 20px;
+      left: 0;
+      right: 0;
+      padding: 0 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 35;
+      pointer-events: none;
+    }
+
+    /* Brand Logo (Top Left) */
+    .brand-logo {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      text-decoration: none;
+      color: #131518;
+      cursor: pointer;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-name {
+      font-size: 16.5px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: #131518;
+    }
+
+    /* Centered Nav Pill Switcher */
+    .nav-pill-group {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgba(186, 191, 192, 0.45);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.04);
+    }
+
+    .nav-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 20px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: #ffffff;
+      font-family: var(--font-main);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+
+    .nav-tab:hover:not(.active) {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .nav-tab.active {
+      background: #141618;
+      color: #ffffff;
+      padding: 8px 22px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+    }
+
+    .chevron-badge {
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      background: rgba(152, 158, 160, 0.44);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s ease;
+    }
+
+    .nav-tab svg,
+    .filter-pill svg {
+      width: 9.5px;
+      height: 9.5px;
+      stroke: #ffffff;
+      stroke-width: 2.1;
+      fill: none;
+    }
+
+    /* Top Right Controls */
+    .top-right-controls {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .help-pill {
+      padding: 9px 20px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      background: rgba(186, 191, 192, 0.45);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: #ffffff;
+      font-family: var(--font-main);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .help-pill:hover {
+      background: rgba(168, 174, 176, 0.62);
+    }
+
+    .icon-circle-btn {
+      width: 37px;
+      height: 37px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      background: rgba(186, 191, 192, 0.45);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.25s ease;
+    }
+
+    .icon-circle-btn:hover {
+      background: rgba(168, 174, 176, 0.62);
+      transform: rotate(22deg);
+    }
+
+    /* ==================== CENTERED FILTER PILL BAR ==================== */
+    .filter-bar {
+      position: absolute;
+      top: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      z-index: 32;
+      white-space: nowrap;
+    }
+
+    .search-circle-btn {
+      width: 35px;
+      height: 35px;
+      border-radius: 50%;
+      background: #141618;
+      border: none;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .search-circle-btn:hover {
+      transform: scale(1.06);
+      background: #23262a;
+    }
+
+    .filter-pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 5px 7px 5px 15px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(184, 189, 190, 0.46);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #ffffff;
+      font-family: var(--font-main);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .filter-pill:hover {
+      background: rgba(166, 172, 174, 0.64);
+    }
+
+    .filter-pill.active {
+      background: #181b1e;
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .filter-pill .chevron-badge {
+      width: 20px;
+      height: 20px;
+      background: rgba(148, 154, 156, 0.44);
+    }
+
+    .filter-pill.active .chevron-badge {
+      transform: rotate(180deg);
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .filter-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      min-width: 152px;
+      padding: 6px;
+      border-radius: 15px;
+      background: rgba(246, 248, 249, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 60;
+    }
+
+    .filter-pill.active .filter-dropdown {
+      display: flex;
+    }
+
+    .dropdown-item {
+      padding: 7px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #24282c;
+      text-align: left;
+      transition: background 0.15s ease;
+    }
+
+    .dropdown-item:hover {
+      background: rgba(20, 22, 24, 0.08);
+    }
+
+    .search-input-popover {
+      position: absolute;
+      top: 120px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      opacity: 0;
+      overflow: hidden;
+      height: 36px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(16px);
+      display: flex;
+      align-items: center;
+      padding: 0;
+      z-index: 45;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12);
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .search-input-popover.open {
+      width: 280px;
+      opacity: 1;
+      padding: 0 16px;
+    }
+
+    .search-input-popover input {
+      border: none;
+      outline: none;
+      background: transparent;
+      width: 100%;
+      font-family: var(--font-main);
+      font-size: 12.5px;
+      color: #16181b;
+    }
+
+    /* ==================== FLOATING ACTIVE TRAIL CARD (MOUNT SI TRAIL) ==================== */
+    .floating-detail-wrapper {
+      position: absolute;
+      left: 65.5%;
+      top: 23.5%;
+      width: 262px;
+      z-index: 26;
+      transition: opacity 0.35s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .floating-detail-wrapper.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(16px) scale(0.96);
+    }
+
+    .card-close-btn {
+      position: absolute;
+      top: -17px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: none;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 12;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .card-close-btn:hover {
+      transform: translateX(-50%) scale(1.08);
+      background: #f5f6f7;
+    }
+
+    .card-close-btn svg {
+      width: 12px;
+      height: 12px;
+      stroke: #1c1f22;
+      stroke-width: 2.2;
+    }
+
+    /* Upper Glassmorphic Card */
+    .detail-upper-card {
+      position: relative;
+      height: 246px;
+      border-radius: 17px;
+      overflow: hidden;
+      background: linear-gradient(
+        175deg,
+        rgba(96, 114, 79, 0.72) 0%,
+        rgba(128, 140, 118, 0.56) 36%,
+        rgba(196, 200, 198, 0.62) 72%,
+        rgba(218, 222, 222, 0.72) 100%
+      );
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.38);
+      box-shadow: 0 22px 44px rgba(18, 28, 20, 0.16);
+      padding: 18px 16px 0 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      position: relative;
+      z-index: 4;
+    }
+
+    .detail-subtitle {
+      font-size: 9px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.72);
+      margin-bottom: 2px;
+    }
+
+    .detail-title {
+      font-size: 16px;
+      font-weight: 500;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+    }
+
+    .fav-circle-btn {
+      width: 31px;
+      height: 31px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(60, 70, 54, 0.36);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+    }
+
+    .fav-circle-btn:hover {
+      transform: scale(1.1);
+      background: rgba(60, 70, 54, 0.54);
+    }
+
+    .fav-circle-btn svg {
+      width: 14px;
+      height: 14px;
+      transition: all 0.2s ease;
+    }
+
+    .fav-circle-btn.liked svg {
+      fill: var(--accent-lime);
+      stroke: var(--accent-lime);
+    }
+
+    .fav-circle-btn:not(.liked) svg {
+      fill: none;
+      stroke: #ffffff;
+      stroke-width: 1.8;
+    }
+
+    .detail-rating-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 4px;
+      z-index: 4;
+    }
+
+    .detail-rating-num {
+      font-size: 30px;
+      font-weight: 300;
+      color: #ffffff;
+      line-height: 1;
+      display: inline-flex;
+      align-items: flex-start;
+    }
+
+    .detail-rating-num span {
+      font-size: 9.5px;
+      font-weight: 500;
+      opacity: 0.78;
+      margin-top: 3px;
+      margin-left: 2px;
+    }
+
+    .detail-peak-line {
+      width: 1px;
+      height: 20px;
+      background: linear-gradient(to bottom, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.26));
+      margin-top: 3px;
+    }
+
+    .detail-meta-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: -10px;
+      z-index: 5;
+    }
+
+    .difficulty-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(110, 120, 108, 0.34);
+      backdrop-filter: blur(8px);
+      font-size: 10px;
+      font-weight: 500;
+      color: #ffffff;
+    }
+
+    .status-dot {
+      width: 5.5px;
+      height: 5.5px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-hard { background: var(--accent-red); }
+    .dot-moderate { background: var(--accent-amber); }
+    .dot-easy { background: var(--accent-green); }
+    .dot-lime { background: var(--accent-lime); }
+
+    .reviews-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    #heroMountainCanvas {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 152px;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .hero-arrow {
+      position: absolute;
+      bottom: 18px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(88, 98, 92, 0.36);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 6;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .hero-arrow:hover {
+      background: rgba(40, 48, 44, 0.58);
+      transform: scale(1.08);
+    }
+
+    .hero-arrow.prev { left: 10px; }
+    .hero-arrow.next { right: 10px; }
+
+    .hero-arrow svg {
+      width: 10px;
+      height: 10px;
+      stroke: #ffffff;
+      stroke-width: 2.2;
+      fill: none;
+    }
+
+    /* Connector Blue Circle */
+    .connector-btn-shell {
+      position: relative;
+      height: 6px;
+      z-index: 15;
+    }
+
+    .connector-blue-btn {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--royal-blue);
+      border: 4.5px solid #e9ebed;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(11, 44, 242, 0.34);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+    }
+
+    .connector-blue-btn:hover {
+      background: var(--royal-blue-hover);
+      transform: translate(-50%, -50%) scale(1.08);
+    }
+
+    .connector-blue-btn svg {
+      width: 14px;
+      height: 14px;
+      stroke: #ffffff;
+      stroke-width: 2.2;
+      fill: none;
+      transition: transform 0.3s ease;
+    }
+
+    .floating-detail-wrapper.expanded .connector-blue-btn svg {
+      transform: rotate(180deg);
+    }
+
+    /* Lower Royal Blue Card */
+    .detail-blue-card {
+      position: relative;
+      border-radius: 15px;
+      background: linear-gradient(155deg, #1035f8 0%, #0a29e8 100%);
+      color: #ffffff;
+      padding: 15px 18px 16px 18px;
+      box-shadow: 0 18px 36px rgba(10, 41, 232, 0.28);
+      overflow: hidden;
+    }
+
+    .blue-card-top {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.92);
+      margin-bottom: 14px;
+    }
+
+    .blue-metrics {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-right: 12px;
+    }
+
+    .blue-metrics::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      right: 0;
+      width: 2.5px;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.44) 0px,
+        rgba(255, 255, 255, 0.44) 1px,
+        transparent 1px,
+        transparent 3.5px
+      );
+    }
+
+    .metric-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .metric-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .metric-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      width: 20px;
+      height: 10px;
+    }
+
+    .metric-bars i {
+      display: block;
+      width: 2.5px;
+      border-radius: 2px;
+      background: #ffffff;
+    }
+
+    .metric-value {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .blue-extra-panel {
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      transition: max-height 0.35s ease, opacity 0.3s ease, margin-top 0.3s ease;
+    }
+
+    .floating-detail-wrapper.expanded .blue-extra-panel {
+      max-height: 76px;
+      opacity: 1;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .extra-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.86);
+      margin-bottom: 4px;
+    }
+
+    /* ==================== CENTERED 3D MAP CONTROLS DOCK ==================== */
+    .map-controls-dock {
+      position: absolute;
+      left: 50%;
+      bottom: calc(25.5vh + 16px);
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4.5px 7px;
+      border-radius: 999px;
+      background: rgba(182, 187, 188, 0.5);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+      z-index: 24;
+    }
+
+    .map-ctrl-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(154, 160, 162, 0.38);
+      color: #ffffff;
+      font-family: var(--font-main);
+      font-size: 11.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .map-ctrl-btn:hover {
+      background: rgba(120, 126, 128, 0.58);
+    }
+
+    .map-ctrl-btn.active {
+      background: #141618;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+    }
+
+    .map-ctrl-btn svg {
+      width: 14px;
+      height: 14px;
+      stroke: #ffffff;
+      stroke-width: 1.8;
+      fill: none;
+    }
+
+    /* ==================== BOTTOM 4-COLUMN ASYMMETRIC LAYOUT ==================== */
+    .bottom-grid-shell {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 0 18px 0 18px;
+      display: grid;
+      grid-template-columns: 1.04fr 1fr 1fr 0.96fr;
+      gap: 12px;
+      align-items: end;
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    /* ---- LEFT TALL FEATURED COLUMN (CURATED TRAILS + SUNSET PEAK ASCENT) ---- */
+    .left-featured-column {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    /* Curated Trails / Community Trails Switcher */
+    .trails-mode-switcher {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(182, 187, 188, 0.48);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      width: fit-content;
+      max-width: 100%;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
+    }
+
+    .mode-pill-btn {
+      border: none;
+      background: transparent;
+      color: #ffffff;
+      font-family: var(--font-main);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.22s ease;
+    }
+
+    .mode-pill-btn.active {
+      background: #141618;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+    }
+
+    .mode-pill-btn:hover:not(.active) {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    /* Shared Trail Card Styling */
+    .trail-card {
+      pointer-events: auto;
+      position: relative;
+      border-radius: 20px 20px 0 0;
+      background: linear-gradient(180deg, rgba(215, 218, 221, 0.9) 0%, rgba(226, 229, 232, 0.96) 100%);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.56);
+      border-bottom: none;
+      padding: 18px 20px 0 20px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease, box-shadow 0.28s ease;
+    }
+
+    .trail-card:hover {
+      transform: translateY(-4px);
+      background: linear-gradient(180deg, rgba(222, 225, 228, 0.96) 0%, rgba(235, 238, 240, 0.98) 100%);
+      box-shadow: 0 -10px 26px rgba(0, 0, 0, 0.06);
+    }
+
+    .trail-card.tall-featured {
+      height: 41.5vh;
+      min-height: 318px;
+      max-height: 390px;
+    }
+
+    .trail-card.standard-card {
+      height: 25.5vh;
+      min-height: 205px;
+      max-height: 255px;
+    }
+
+    .trail-card.selected {
+      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.92), 0 -10px 26px rgba(0, 0, 0, 0.07);
+    }
+
+    .card-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      position: relative;
+      z-index: 4;
+    }
+
+    .card-wilderness {
+      font-size: 9.5px;
+      font-weight: 500;
+      color: #6d7379;
+      margin-bottom: 3px;
+    }
+
+    .card-name {
+      font-size: 15.5px;
+      font-weight: 500;
+      color: #1b1e21;
+      letter-spacing: -0.015em;
+    }
+
+    .card-fav-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(170, 175, 179, 0.42);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .card-fav-btn:hover {
+      transform: scale(1.08);
+      background: rgba(154, 160, 165, 0.58);
+    }
+
+    .card-fav-btn svg {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: #ffffff;
+      stroke-width: 1.8;
+      transition: all 0.2s ease;
+    }
+
+    .card-fav-btn.liked svg {
+      fill: var(--accent-lime);
+      stroke: var(--accent-lime);
+    }
+
+    .card-rating-center {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 6px;
+      z-index: 4;
+    }
+
+    .card-rating-val {
+      font-size: 29px;
+      font-weight: 300;
+      color: #202428;
+      line-height: 1;
+      display: inline-flex;
+      align-items: flex-start;
+    }
+
+    .card-rating-val span {
+      font-size: 9.5px;
+      font-weight: 500;
+      color: #6a7077;
+      margin-top: 3px;
+      margin-left: 2px;
+    }
+
+    .card-peak-stem {
+      width: 1px;
+      height: 22px;
+      background: linear-gradient(to bottom, rgba(45, 50, 56, 0.35), rgba(45, 50, 56, 0.12));
+      margin-top: 3px;
+    }
+
+    .trail-card.tall-featured .card-peak-stem {
+      height: 26px;
+    }
+
+    .card-meta-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: -10px;
+      z-index: 5;
+    }
+
+    .card-diff-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 13px;
+      border-radius: 999px;
+      background: rgba(176, 181, 185, 0.48);
+      font-size: 10.5px;
+      font-weight: 500;
+      color: #ffffff;
+    }
+
+    .card-reviews {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 500;
+      color: #2e3338;
+    }
+
+    /* Mountain Canvases */
+    .card-mountain-canvas {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      width: 225px;
+      height: 104px;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .tall-mountain-canvas {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 208px;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Bottom Frosted Difficulty Spectrum Bar Inside Tall Featured Card */
+    .difficulty-spectrum-dock {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      padding: 10px 13px 11px 13px;
+      border-radius: 13px;
+      background: rgba(34, 42, 34, 0.56);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      z-index: 8;
+    }
+
+    .spectrum-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.5px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.88);
+      margin-bottom: 7px;
+    }
+
+    .spectrum-bar-track {
+      position: relative;
+      width: 100%;
+      height: 4px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #b8e846 0%, #f0da42 36%, #f08942 70%, #d84b8e 100%);
+      box-shadow: 0 0 12px rgba(240, 175, 66, 0.45);
+    }
+
+    /* Floating Carousel Next Button on Rightmost Card */
+    .carousel-next-btn {
+      position: absolute;
+      right: 16px;
+      top: 47%;
+      transform: translateY(-50%);
+      width: 35px;
+      height: 35px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.44);
+      background: rgba(168, 173, 177, 0.58);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 10;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .carousel-next-btn:hover {
+      background: rgba(138, 144, 148, 0.76);
+      transform: translateY(-50%) scale(1.08);
+    }
+
+    .carousel-next-btn svg {
+      width: 14px;
+      height: 14px;
+      stroke: #ffffff;
+      stroke-width: 2;
+      fill: none;
+    }
+
+    @media (max-width: 1180px) {
+      .floating-detail-wrapper { left: auto; right: 5%; }
+      .bottom-grid-shell { grid-template-columns: 1.1fr 1fr 1fr 0.9fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-viewport">
+    <!-- ==================== 1. FULL-WIDTH 3D RELIEF ARCHIPELAGO MAP ==================== -->
+    <div class="map-stage" id="mapStage">
+      <div class="map-transform" id="mapTransform">
+        <canvas id="terrainCanvas"></canvas>
+        <div class="map-pins-layer">
+          <!-- Western Island Pins -->
+          <div class="map-pin" data-trail="4" style="left: 11.8%; top: 33.5%;" title="Sunset Peak Ascent">
+            <div class="map-pin-dot"></div>
+            <span class="map-pin-num">6</span>
+          </div>
+          <div class="map-pin" data-trail="0" style="left: 32.5%; top: 38.5%;" title="Emerald Hill Pinnacle">
+            <div class="map-pin-dot"></div>
+            <span class="map-pin-num">3</span>
+          </div>
+          <!-- Central & Eastern Island Chain Pins (exact match to close-up) -->
+          <div class="map-pin" data-trail="1" style="left: 40.5%; top: 56.5%;" title="Verdant Mountain Apex">
+            <div class="map-pin-dot"></div>
+            <span class="map-pin-num">5</span>
+          </div>
+          <div class="map-pin" data-trail="2" style="left: 51.8%; top: 41.2%;" title="Lush Ridge Crest">
+            <div class="map-pin-dot"></div>
+            <span class="map-pin-num">10</span>
+          </div>
+          <div class="map-pin" data-trail="3" style="left: 56.8%; top: 55.2%;" title="Mount Si Trail">
+            <div class="map-pin-dot"></div>
+            <span class="map-pin-num">8</span>
+          </div>
+          <div class="map-pin active" data-trail="3" style="left: 88.8%; top: 36.2%;" title="Mount Si Summit Ridge">
+            <div class="map-pin-dot"></div>
+            <span class="map-pin-num">2</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 2. TOP HEADER BAR ==================== -->
+    <header class="top-bar">
+      <!-- Top-Left TheTrail Brand Logo -->
+      <a class="brand-logo" href="#" onclick="return false;">
+        <span class="brand-mark">
+          <svg width="26" height="20" viewBox="0 0 28 22" fill="none">
+            <path d="M2 19L10.2 3.2C10.9 1.9 12.8 1.9 13.5 3.2L17.4 10.6L19.6 7.4C20.3 6.4 21.8 6.5 22.4 7.5L26.5 19H21.2L19.4 13.5L16.2 19H11.6L11.8 12.2L7.4 19H2Z" fill="#141619"/>
+          </svg>
+        </span>
+        <span class="brand-name">TheTrail</span>
+      </a>
+
+      <!-- Top-Center Nav Pill -->
+      <nav class="nav-pill-group" aria-label="Primary Navigation">
+        <button class="nav-tab active" data-nav="explore">Explore</button>
+        <button class="nav-tab" data-nav="plan">
+          Plan
+          <span class="chevron-badge">
+            <svg viewBox="0 0 12 12"><path d="M3 4.5L6 7.5L9 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+        </button>
+        <button class="nav-tab" data-nav="history">
+          History
+          <span class="chevron-badge">
+            <svg viewBox="0 0 12 12"><path d="M3 4.5L6 7.5L9 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+        </button>
+      </nav>
+
+      <!-- Top-Right Help & Settings -->
+      <div class="top-right-controls">
+        <button class="help-pill">Help</button>
+        <button class="icon-circle-btn" aria-label="Settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== 3. CENTERED FILTER BAR ==================== -->
+    <div class="filter-bar">
+      <button class="search-circle-btn" id="searchToggleBtn" aria-label="Search trails">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"/>
+          <path d="M20 20L16.2 16.2"/>
+        </svg>
+      </button>
+
+      <div class="filter-pill" data-filter="difficulty">
+        Difficulty
+        <span class="chevron-badge"><svg viewBox="0 0 12 12"><path d="M3 4.5L6 7.5L9 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div class="filter-dropdown">
+          <div class="dropdown-item">All Levels</div>
+          <div class="dropdown-item">Easy</div>
+          <div class="dropdown-item">Moderate</div>
+          <div class="dropdown-item">Hard</div>
+        </div>
+      </div>
+
+      <div class="filter-pill" data-filter="length">
+        Length
+        <span class="chevron-badge"><svg viewBox="0 0 12 12"><path d="M3 4.5L6 7.5L9 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div class="filter-dropdown">
+          <div class="dropdown-item">Under 5 ml</div>
+          <div class="dropdown-item">5 – 12 ml</div>
+          <div class="dropdown-item">12 – 20 ml</div>
+          <div class="dropdown-item">20+ ml</div>
+        </div>
+      </div>
+
+      <div class="filter-pill" data-filter="elevation">
+        Elevation Gain
+        <span class="chevron-badge"><svg viewBox="0 0 12 12"><path d="M3 4.5L6 7.5L9 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div class="filter-dropdown">
+          <div class="dropdown-item">Under 1,000 ft</div>
+          <div class="dropdown-item">1,000 – 3,000 ft</div>
+          <div class="dropdown-item">3,000+ ft</div>
+        </div>
+      </div>
+
+      <div class="filter-pill" data-filter="time">
+        Time
+        <span class="chevron-badge"><svg viewBox="0 0 12 12"><path d="M3 4.5L6 7.5L9 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div class="filter-dropdown">
+          <div class="dropdown-item">1 – 3 hours</div>
+          <div class="dropdown-item">3 – 6 hours</div>
+          <div class="dropdown-item">Full day (6h+)</div>
+        </div>
+      </div>
+
+      <div class="filter-pill" data-filter="trailType">
+        Trail Type
+        <span class="chevron-badge"><svg viewBox="0 0 12 12"><path d="M3 4.5L6 7.5L9 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div class="filter-dropdown">
+          <div class="dropdown-item">Day walk</div>
+          <div class="dropdown-item">Summit climb</div>
+          <div class="dropdown-item">Backpacking</div>
+        </div>
+      </div>
+
+      <div class="filter-pill" data-filter="routeType">
+        Route Type
+        <span class="chevron-badge"><svg viewBox="0 0 12 12"><path d="M3 4.5L6 7.5L9 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div class="filter-dropdown">
+          <div class="dropdown-item">Out &amp; Back</div>
+          <div class="dropdown-item">Loop</div>
+          <div class="dropdown-item">Point to Point</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="search-input-popover" id="searchPopover">
+      <input type="text" id="trailSearchInput" placeholder="Search Mount Si, Sunset Peak..." />
+    </div>
+
+    <!-- ==================== 4. FLOATING ACTIVE TRAIL DETAIL CARD ==================== -->
+    <aside class="floating-detail-wrapper" id="floatingDetail">
+      <button class="card-close-btn" id="closeDetailBtn" aria-label="Close detail card">
+        <svg viewBox="0 0 16 16"><path d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5" stroke-linecap="round"/></svg>
+      </button>
+
+      <div class="detail-upper-card">
+        <div class="detail-header">
+          <div>
+            <div class="detail-subtitle" id="heroSubtitle">Mount Si Natural Res...</div>
+            <h1 class="detail-title" id="heroTitle">Mount Si Trail</h1>
+          </div>
+          <button class="fav-circle-btn liked" id="heroFavBtn" aria-label="Favorite trail">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 20.4l-1.35-1.23C5.8 14.8 2.6 11.9 2.6 8.35 2.6 5.45 4.88 3.2 7.75 3.2c1.64 0 3.22.77 4.25 1.98C13.03 3.97 14.61 3.2 16.25 3.2 19.12 3.2 21.4 5.45 21.4 8.35c0 3.55-3.2 6.45-8.05 10.82L12 20.4z"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="detail-rating-wrap">
+          <div class="detail-rating-num" id="heroRating">5<span>/5</span></div>
+          <div class="detail-peak-line"></div>
+        </div>
+
+        <div class="detail-meta-row">
+          <div class="difficulty-pill">
+            <span class="status-dot dot-hard" id="heroDiffDot"></span>
+            <span id="heroDiffText">Hard</span>
+          </div>
+          <div class="reviews-stat">
+            <span class="status-dot dot-lime"></span>
+            <span id="heroReviews">791 reviews</span>
+          </div>
+        </div>
+
+        <canvas id="heroMountainCanvas"></canvas>
+
+        <button class="hero-arrow prev" id="heroPrevBtn" aria-label="Previous trail">
+          <svg viewBox="0 0 12 12"><path d="M7.5 2.5L4 6L7.5 9.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="hero-arrow next" id="heroNextBtn" aria-label="Next trail">
+          <svg viewBox="0 0 12 12"><path d="M4.5 2.5L8 6L4.5 9.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <div class="connector-btn-shell">
+        <button class="connector-blue-btn" id="expandBlueBtn" aria-label="Toggle telemetry details">
+          <svg viewBox="0 0 16 16"><path d="M8 3.5V12.5M4.5 9L8 12.5L11.5 9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <div class="detail-blue-card">
+        <div class="blue-card-top">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="14" cy="4" r="2"/>
+            <path d="M9 11l3-3 3 2 3-1"/>
+            <path d="M12 8l-2 6 4 3 1 4"/>
+            <path d="M10 14l-3 5"/>
+          </svg>
+          <span id="heroWalkType">Day walk</span>
+        </div>
+
+        <div class="blue-metrics">
+          <div class="metric-row">
+            <div class="metric-left">
+              <span class="metric-bars">
+                <i style="height: 9px;"></i>
+                <i style="height: 7px;"></i>
+              </span>
+              <span>Length</span>
+            </div>
+            <div class="metric-value" id="heroLength">18.0 ml</div>
+          </div>
+
+          <div class="metric-row">
+            <div class="metric-left">
+              <span class="metric-bars">
+                <i style="height: 9px;"></i>
+                <i style="height: 9px;"></i>
+                <i style="height: 9px;"></i>
+                <i style="height: 5px; opacity: 0.55;"></i>
+              </span>
+              <span>Est.</span>
+            </div>
+            <div class="metric-value" id="heroEst">10 h 11 m</div>
+          </div>
+        </div>
+
+        <div class="blue-extra-panel">
+          <div class="extra-row">
+            <span>Elevation Gain</span>
+            <strong id="heroElev">4,167 ft</strong>
+          </div>
+          <div class="extra-row">
+            <span>Route Type</span>
+            <strong id="heroRoute">Out &amp; Back</strong>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== 5. CENTERED 3D MAP CONTROLS DOCK ==================== -->
+    <div class="map-controls-dock">
+      <button class="map-ctrl-btn active" id="btn3D" title="Toggle 3D Terrain">3D</button>
+      <button class="map-ctrl-btn" id="btnCompass" title="Ridge Ruler">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 4L6 20M12 4L18 20M8.5 14H15.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="12" cy="4" r="1.4" fill="#fff"/>
+        </svg>
+      </button>
+      <button class="map-ctrl-btn" id="btnZoomIn" title="Zoom In">
+        <svg viewBox="0 0 24 24"><path d="M12 6V18M6 12H18" stroke-linecap="round"/></svg>
+      </button>
+      <button class="map-ctrl-btn" id="btnZoomOut" title="Zoom Out">
+        <svg viewBox="0 0 24 24"><path d="M6 12H18" stroke-linecap="round"/></svg>
+      </button>
+      <button class="map-ctrl-btn" id="btnLocate" title="Center Map">
+        <svg viewBox="0 0 24 24"><path d="M20 4L10.5 13.5M20 4L14 20L10.5 13.5L4 10L20 4Z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="map-ctrl-btn" id="btnLayers" title="Toggle Contours">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 3L3 8L12 13L21 8L12 3Z" stroke-linejoin="round"/>
+          <path d="M3 12.5L12 17.5L21 12.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M3 17L12 22L21 17" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- ==================== 6. BOTTOM 4-COLUMN ASYMMETRIC TRAIL DOCK ==================== -->
+    <section class="bottom-grid-shell" aria-label="Curated Trails">
+      <!-- Column 1: Switcher + Tall Featured Card (Sunset Peak Ascent) -->
+      <div class="left-featured-column">
+        <div class="trails-mode-switcher" role="tablist">
+          <button class="mode-pill-btn active" data-mode="curated">Curated Trails (10)</button>
+          <button class="mode-pill-btn" data-mode="community">Community Trails (45)</button>
+        </div>
+
+        <article class="trail-card tall-featured" data-trail="4">
+          <div class="card-top-row">
+            <div>
+              <div class="card-wilderness">Alpine Lakes Wilderness</div>
+              <h2 class="card-name">Sunset Peak Ascent</h2>
+            </div>
+            <button class="card-fav-btn" aria-label="Favorite Sunset Peak Ascent">
+              <svg viewBox="0 0 24 24"><path d="M12 20.4l-1.35-1.23C5.8 14.8 2.6 11.9 2.6 8.35 2.6 5.45 4.88 3.2 7.75 3.2c1.64 0 3.22.77 4.25 1.98C13.03 3.97 14.61 3.2 16.25 3.2 19.12 3.2 21.4 5.45 21.4 8.35c0 3.55-3.2 6.45-8.05 10.82L12 20.4z"/></svg>
+            </button>
+          </div>
+
+          <div class="card-rating-center">
+            <div class="card-rating-val">5<span>/5</span></div>
+            <div class="card-peak-stem"></div>
+          </div>
+
+          <div class="card-meta-row">
+            <div class="card-diff-pill"><span class="status-dot dot-hard"></span>Hard</div>
+            <div class="card-reviews"><span class="status-dot dot-lime"></span>7269 reviews</div>
+          </div>
+
+          <canvas class="tall-mountain-canvas" id="tallPeakCanvas"></canvas>
+
+          <div class="difficulty-spectrum-dock">
+            <div class="spectrum-labels">
+              <span>Easy</span>
+              <span>Moderate</span>
+              <span>Hard</span>
+            </div>
+            <div class="spectrum-bar-track"></div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Column 2: Emerald Hill Pinnacle -->
+      <article class="trail-card standard-card" data-trail="0">
+        <div class="card-top-row">
+          <div>
+            <div class="card-wilderness">Alpine Lakes Wilderness</div>
+            <h2 class="card-name">Emerald Hill Pinnacle</h2>
+          </div>
+          <button class="card-fav-btn" aria-label="Favorite Emerald Hill Pinnacle">
+            <svg viewBox="0 0 24 24"><path d="M12 20.4l-1.35-1.23C5.8 14.8 2.6 11.9 2.6 8.35 2.6 5.45 4.88 3.2 7.75 3.2c1.64 0 3.22.77 4.25 1.98C13.03 3.97 14.61 3.2 16.25 3.2 19.12 3.2 21.4 5.45 21.4 8.35c0 3.55-3.2 6.45-8.05 10.82L12 20.4z"/></svg>
+          </button>
+        </div>
+        <div class="card-rating-center">
+          <div class="card-rating-val">4.8<span>/5</span></div>
+          <div class="card-peak-stem"></div>
+        </div>
+        <div class="card-meta-row">
+          <div class="card-diff-pill"><span class="status-dot dot-hard"></span>Hard</div>
+          <div class="card-reviews"><span class="status-dot dot-lime"></span>5875 reviews</div>
+        </div>
+        <canvas class="card-mountain-canvas" id="cardPeak0"></canvas>
+      </article>
+
+      <!-- Column 3: Verdant Mountain Apex -->
+      <article class="trail-card standard-card" data-trail="1">
+        <div class="card-top-row">
+          <div>
+            <div class="card-wilderness">Alpine Lakes Wilderness</div>
+            <h2 class="card-name">Verdant Mountain Apex</h2>
+          </div>
+          <button class="card-fav-btn" aria-label="Favorite Verdant Mountain Apex">
+            <svg viewBox="0 0 24 24"><path d="M12 20.4l-1.35-1.23C5.8 14.8 2.6 11.9 2.6 8.35 2.6 5.45 4.88 3.2 7.75 3.2c1.64 0 3.22.77 4.25 1.98C13.03 3.97 14.61 3.2 16.25 3.2 19.12 3.2 21.4 5.45 21.4 8.35c0 3.55-3.2 6.45-8.05 10.82L12 20.4z"/></svg>
+          </button>
+        </div>
+        <div class="card-rating-center">
+          <div class="card-rating-val">4.9<span>/5</span></div>
+          <div class="card-peak-stem"></div>
+        </div>
+        <div class="card-meta-row">
+          <div class="card-diff-pill"><span class="status-dot dot-moderate"></span>Moderate</div>
+          <div class="card-reviews"><span class="status-dot dot-lime"></span>4301 reviews</div>
+        </div>
+        <canvas class="card-mountain-canvas" id="cardPeak1"></canvas>
+      </article>
+
+      <!-- Column 4: Lush Ridge Crest -->
+      <article class="trail-card standard-card" data-trail="2">
+        <div class="card-top-row">
+          <div>
+            <div class="card-wilderness">Alpine Lakes Wilderness</div>
+            <h2 class="card-name">Lush Ridge Crest</h2>
+          </div>
+          <button class="card-fav-btn" aria-label="Favorite Lush Ridge Crest">
+            <svg viewBox="0 0 24 24"><path d="M12 20.4l-1.35-1.23C5.8 14.8 2.6 11.9 2.6 8.35 2.6 5.45 4.88 3.2 7.75 3.2c1.64 0 3.22.77 4.25 1.98C13.03 3.97 14.61 3.2 16.25 3.2 19.12 3.2 21.4 5.45 21.4 8.35c0 3.55-3.2 6.45-8.05 10.82L12 20.4z"/></svg>
+          </button>
+        </div>
+        <div class="card-rating-center">
+          <div class="card-rating-val">4.4<span>/5</span></div>
+          <div class="card-peak-stem"></div>
+        </div>
+        <div class="card-meta-row">
+          <div class="card-diff-pill"><span class="status-dot dot-easy"></span>Easy</div>
+          <div class="card-reviews" style="opacity:0;">&nbsp;</div>
+        </div>
+        <canvas class="card-mountain-canvas" id="cardPeak2"></canvas>
+
+        <button class="carousel-next-btn" id="carouselNextBtn" aria-label="Next trails">
+          <svg viewBox="0 0 16 16"><path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </article>
+    </section>
+  </div>
+
+  <script>
+    /* =========================================================================
+       DATA MODEL
+       ========================================================================= */
+    const TRAILS = [
+      {
+        id: 0,
+        subtitle: 'Alpine Lakes Wilderness',
+        title: 'Emerald Hill Pinnacle',
+        rating: '4.8',
+        difficulty: 'Hard',
+        diffClass: 'dot-hard',
+        reviews: '5875 reviews',
+        walkType: 'Summit climb',
+        length: '14.2 ml',
+        est: '7 h 45 m',
+        elev: '3,840 ft',
+        route: 'Out & Back',
+        liked: false,
+        seed: 17
+      },
+      {
+        id: 1,
+        subtitle: 'Alpine Lakes Wilderness',
+        title: 'Verdant Mountain Apex',
+        rating: '4.9',
+        difficulty: 'Moderate',
+        diffClass: 'dot-moderate',
+        reviews: '4301 reviews',
+        walkType: 'Alpine trek',
+        length: '11.6 ml',
+        est: '5 h 50 m',
+        elev: '2,910 ft',
+        route: 'Loop',
+        liked: false,
+        seed: 31
+      },
+      {
+        id: 2,
+        subtitle: 'Alpine Lakes Wilderness',
+        title: 'Lush Ridge Crest',
+        rating: '4.4',
+        difficulty: 'Easy',
+        diffClass: 'dot-easy',
+        reviews: '2194 reviews',
+        walkType: 'Scenic ridge',
+        length: '6.4 ml',
+        est: '2 h 40 m',
+        elev: '1,240 ft',
+        route: 'Loop',
+        liked: false,
+        seed: 44
+      },
+      {
+        id: 3,
+        subtitle: 'Mount Si Natural Res...',
+        title: 'Mount Si Trail',
+        rating: '5',
+        difficulty: 'Hard',
+        diffClass: 'dot-hard',
+        reviews: '791 reviews',
+        walkType: 'Day walk',
+        length: '18.0 ml',
+        est: '10 h 11 m',
+        elev: '4,167 ft',
+        route: 'Out & Back',
+        liked: true,
+        seed: 9
+      },
+      {
+        id: 4,
+        subtitle: 'Alpine Lakes Wilderness',
+        title: 'Sunset Peak Ascent',
+        rating: '5',
+        difficulty: 'Hard',
+        diffClass: 'dot-hard',
+        reviews: '7269 reviews',
+        walkType: 'Ridge ascent',
+        length: '15.8 ml',
+        est: '8 h 30 m',
+        elev: '4,420 ft',
+        route: 'Loop',
+        liked: false,
+        seed: 53
+      }
+    ];
+
+    let activeTrailIndex = 3; // Mount Si Trail open by default
+    let mapZoom = 1;
+    let mapPanX = 0;
+    let mapPanY = 0;
+    let is3D = true;
+    let showContours = true;
+
+    /* =========================================================================
+       NOISE PRIMITIVES
+       ========================================================================= */
+    function hash2(x, y, seed = 0) {
+      const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
+      return n - Math.floor(n);
+    }
+
+    function valueNoise(x, y, seed = 0) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      const fx = x - ix;
+      const fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx);
+      const uy = fy * fy * (3 - 2 * fy);
+      const a = hash2(ix, iy, seed);
+      const b = hash2(ix + 1, iy, seed);
+      const c = hash2(ix, iy + 1, seed);
+      const d = hash2(ix + 1, iy + 1, seed);
+      return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+    }
+
+    function fbm(x, y, octaves = 5, seed = 0) {
+      let val = 0, amp = 0.5, freq = 1;
+      for (let i = 0; i < octaves; i++) {
+        val += amp * valueNoise(x * freq, y * freq, seed + i * 13);
+        freq *= 2.04;
+        amp *= 0.5;
+      }
+      return val;
+    }
+
+    function ridgedNoise(x, y, octaves = 4, seed = 0) {
+      let val = 0, amp = 0.55, freq = 1;
+      for (let i = 0; i < octaves; i++) {
+        const n = valueNoise(x * freq, y * freq, seed + i * 19);
+        const ridge = 1 - Math.abs(n * 2 - 1);
+        val += amp * (ridge * ridge);
+        freq *= 2.1;
+        amp *= 0.5;
+      }
+      return val;
+    }
+
+    /* =========================================================================
+       1. FULL-WIDTH TWO-ISLAND 3D SATELLITE RELIEF ARCHIPELAGO MAP
+       ========================================================================= */
+    function renderTerrainMap() {
+      const canvas = document.getElementById('terrainCanvas');
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const scale = 0.55;
+      const cw = Math.floor(W * scale);
+      const ch = Math.floor(H * scale);
+      canvas.width = cw;
+      canvas.height = ch;
+
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(cw, ch);
+      const data = img.data;
+
+      // Exact full-screen archipelago matching Image 1 & Image 2:
+      // Island A (Western dramatic mountain island) + Island B (Central-Eastern curving island chain)
+      const spine = [
+        // Western Island (left side)
+        { x: 0.145, y: 0.34, r: 0.068, h: 0.92 },
+        { x: 0.175, y: 0.42, r: 0.095, h: 1.24 },
+        { x: 0.185, y: 0.50, r: 0.088, h: 1.10 },
+        { x: 0.140, y: 0.54, r: 0.064, h: 0.85 },
+        { x: 0.255, y: 0.41, r: 0.056, h: 0.72 },
+        { x: 0.310, y: 0.40, r: 0.044, h: 0.65 },
+        // Central-Eastern Island Chain
+        { x: 0.385, y: 0.50, r: 0.084, h: 0.96 },
+        { x: 0.460, y: 0.54, r: 0.105, h: 1.22 },
+        { x: 0.535, y: 0.51, r: 0.108, h: 1.18 },
+        { x: 0.605, y: 0.45, r: 0.096, h: 0.98 },
+        { x: 0.680, y: 0.39, r: 0.086, h: 0.90 },
+        { x: 0.775, y: 0.36, r: 0.082, h: 0.85 },
+        { x: 0.855, y: 0.35, r: 0.064, h: 0.76 },
+        { x: 0.835, y: 0.24, r: 0.042, h: 0.54 }
+      ];
+
+      const heightMap = new Float32Array(cw * ch);
+
+      for (let py = 0; py < ch; py++) {
+        const ny = py / ch;
+        for (let px = 0; px < cw; px++) {
+          const nx = px / cw;
+
+          let influence = 0;
+          let ridgeBoost = 0;
+          for (let i = 0; i < spine.length; i++) {
+            const p = spine[i];
+            const dx = (nx - p.x) * (W / H) * 0.74;
+            const dy = ny - p.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const t = Math.max(0, 1 - dist / p.r);
+            const val = t * t * (3 - 2 * t) * p.h;
+            if (val > influence) influence = val;
+            ridgeBoost += Math.exp(-(dist * dist) / (p.r * p.r * 0.28)) * 0.36;
+          }
+
+          const coastNoise = fbm(nx * 11.2, ny * 11.2, 5, 11);
+          const detailNoise = ridgedNoise(nx * 25.0, ny * 25.0, 4, 29);
+          heightMap[py * cw + px] = influence * 1.12 + (coastNoise - 0.525) * 0.56 + detailNoise * influence * 0.54 + ridgeBoost * 0.13;
+        }
+      }
+
+      const seaLevel = 0.275;
+      for (let py = 0; py < ch; py++) {
+        const ny = py / ch;
+        for (let px = 0; px < cw; px++) {
+          const idx = py * cw + px;
+          const h = heightMap[idx];
+          const pIdx = idx * 4;
+
+          if (h < seaLevel) {
+            const nx = px / cw;
+            const bgNoise = fbm(nx * 4.5, ny * 4.5, 3, 7);
+            let base = 229 + (bgNoise - 0.5) * 13;
+            if (showContours) {
+              const contourWave = Math.abs(Math.sin(h * 78));
+              if (contourWave > 0.965 && h > 0.08) base -= 7;
+            }
+            data[pIdx]     = base - 1;
+            data[pIdx + 1] = base;
+            data[pIdx + 2] = base + 2;
+            data[pIdx + 3] = 255;
+            continue;
+          }
+
+          const hL = heightMap[py * cw + Math.max(0, px - 1)];
+          const hR = heightMap[py * cw + Math.min(cw - 1, px + 1)];
+          const hU = heightMap[Math.max(0, py - 1) * cw + px];
+          const hD = heightMap[Math.min(ch - 1, py + 1) * cw + px];
+
+          const dx = (hR - hL) * 15.0;
+          const dy = (hD - hU) * 15.0;
+          const dz = 1.0;
+          const invLen = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+          const light = Math.max(0.18, Math.min(1.42, (-dx * -0.58 - dy * -0.62 + dz * 0.55) * invLen * 1.48));
+          const relH = Math.min(1, (h - seaLevel) / 1.05);
+
+          let r, g, b;
+          if (relH < 0.22) {
+            const t = relH / 0.22;
+            r = 50 + t * 24;
+            g = 92 + t * 28;
+            b = 36 + t * 10;
+          } else if (relH < 0.55) {
+            const t = (relH - 0.22) / 0.33;
+            r = 74 + t * 40;
+            g = 120 - t * 14;
+            b = 46 + t * 6;
+          } else if (relH < 0.79) {
+            const t = (relH - 0.55) / 0.24;
+            r = 114 + t * 54;
+            g = 106 + t * 24;
+            b = 52 + t * 34;
+          } else {
+            const t = (relH - 0.79) / 0.21;
+            r = 168 + t * 48;
+            g = 130 + t * 66;
+            b = 86 + t * 88;
+          }
+
+          const ao = 0.72 + Math.min(0.4, relH * 0.45);
+          const shade = light * ao;
+
+          data[pIdx]     = Math.max(12, Math.min(250, r * shade));
+          data[pIdx + 1] = Math.max(18, Math.min(250, g * shade));
+          data[pIdx + 2] = Math.max(10, Math.min(245, b * shade));
+          data[pIdx + 3] = 255;
+        }
+      }
+
+      ctx.putImageData(img, 0, 0);
+
+      // Glowing neon-yellow-green trail region highlight behind Mount Si card
+      ctx.save();
+      ctx.beginPath();
+      const regionPts = [
+        [0.595, 0.465], [0.610, 0.422], [0.632, 0.392], [0.665, 0.368],
+        [0.695, 0.362], [0.710, 0.410], [0.688, 0.468], [0.642, 0.482],
+        [0.610, 0.474], [0.595, 0.465]
+      ];
+      ctx.moveTo(regionPts[0][0] * cw, regionPts[0][1] * ch);
+      for (let i = 1; i < regionPts.length; i++) {
+        ctx.lineTo(regionPts[i][0] * cw, regionPts[i][1] * ch);
+      }
+      ctx.strokeStyle = 'rgba(218, 245, 58, 0.92)';
+      ctx.lineWidth = 2.0;
+      ctx.shadowColor = 'rgba(195, 240, 45, 0.9)';
+      ctx.shadowBlur = 8;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(218, 245, 58, 0.08)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* =========================================================================
+       2. MOUNT SI HERO MOUNTAIN (SPLIT REALISTIC ROCK + NEON 3D WIREFRAME)
+       ========================================================================= */
+    function renderHeroMountain(trail) {
+      const canvas = document.getElementById('heroMountainCanvas');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = 262;
+      const H = 152;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, W, H);
+
+      const peakX = W * 0.52;
+      const peakY = 18;
+      const seed = trail.seed || 9;
+
+      function ridgeY(x) {
+        const dx = (x - peakX) / (W * 0.46);
+        const mainCone = Math.exp(-dx * dx * 2.55) * (H - peakY - 4);
+        const shoulderL = Math.exp(-Math.pow((x - W * 0.25) / 48, 2)) * 32;
+        const shoulderR = Math.exp(-Math.pow((x - W * 0.78) / 54, 2)) * 38;
+        const crag = (fbm(x * 0.038, seed * 0.5, 4, seed) - 0.5) * 22;
+        return Math.max(peakY - 4, H - (mainCone + shoulderL + shoulderR + crag));
+      }
+
+      function spineXAtY(y) {
+        const t = Math.max(0, (y - peakY) / (H - peakY));
+        return peakX - Math.sin(t * 4.2) * 12 * t - t * 22;
+      }
+
+      // Left realistic rock/snow face
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= peakX + 8; x += 2) ctx.lineTo(x, ridgeY(x));
+      for (let y = peakY; y <= H; y += 3) ctx.lineTo(spineXAtY(y), y);
+      ctx.closePath();
+      ctx.clip();
+
+      const rockGrad = ctx.createLinearGradient(16, peakY, peakX, H);
+      rockGrad.addColorStop(0, '#5a6369');
+      rockGrad.addColorStop(0.38, '#465056');
+      rockGrad.addColorStop(0.72, '#2d373d');
+      rockGrad.addColorStop(1, '#1e282d');
+      ctx.fillStyle = rockGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      for (let i = 0; i < 40; i++) {
+        const t = i / 40;
+        const sx = peakX - t * 136 + (hash2(i, 1, seed) - 0.5) * 16;
+        const sy = peakY + t * 114;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx - 24 - hash2(i, 2, seed) * 30, sy + 24 + hash2(i, 3, seed) * 32);
+        ctx.lineTo(sx + 8, sy + 38);
+        ctx.closePath();
+        const isSnow = hash2(i, 4, seed) > 0.58;
+        ctx.fillStyle = isSnow
+          ? `rgba(234, 240, 244, ${0.22 + hash2(i, 5, seed) * 0.46})`
+          : `rgba(18, 24, 28, ${0.25 + hash2(i, 6, seed) * 0.35})`;
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Right neon-green 3D topographic wireframe mesh
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(spineXAtY(H), H);
+      for (let y = H; y >= peakY; y -= 3) ctx.lineTo(spineXAtY(y), y);
+      for (let x = peakX; x <= W; x += 2) ctx.lineTo(x, ridgeY(x));
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.clip();
+
+      const wireFill = ctx.createLinearGradient(peakX, peakY, W * 0.92, H);
+      wireFill.addColorStop(0, 'rgba(38, 198, 134, 0.88)');
+      wireFill.addColorStop(0.45, 'rgba(66, 214, 138, 0.62)');
+      wireFill.addColorStop(1, 'rgba(130, 228, 178, 0.36)');
+      ctx.fillStyle = wireFill;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = 'rgba(195, 255, 210, 0.52)';
+      ctx.lineWidth = 0.65;
+
+      for (let i = 0; i <= 24; i++) {
+        const frac = i / 24;
+        ctx.beginPath();
+        for (let step = 0; step <= 22; step++) {
+          const v = step / 22;
+          const x = peakX + frac * (W - peakX + 32) * Math.pow(v, 0.78) - (1 - frac) * 16 * v;
+          const y = peakY + v * (H - peakY + 10) + Math.sin(frac * 9 + v * 6) * 4.5 * v;
+          if (step === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      for (let r = 1; r <= 18; r++) {
+        const v = r / 18;
+        ctx.beginPath();
+        for (let c = 0; c <= 24; c++) {
+          const frac = c / 24;
+          const x = peakX - 22 * v + frac * (W - peakX + 50) * Math.pow(v, 0.85);
+          const y = peakY + v * (H - peakY + 12) + Math.sin(frac * 7 + v * 5) * 5.5 * v + frac * 9 * v;
+          if (c === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Glowing yellow-lime ridge trail path
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(peakX, peakY + 1);
+      for (let y = peakY + 1; y <= H; y += 3) ctx.lineTo(spineXAtY(y), y);
+      ctx.strokeStyle = '#e4f74c';
+      ctx.lineWidth = 1.9;
+      ctx.shadowColor = 'rgba(220, 255, 70, 0.95)';
+      ctx.shadowBlur = 9;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* =========================================================================
+       3. TALL FEATURED CARD MOUNTAIN ("SUNSET PEAK ASCENT")
+       ========================================================================= */
+    function renderTallFeaturedPeak() {
+      const canvas = document.getElementById('tallPeakCanvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const W = Math.max(260, Math.floor(rect.width || 320));
+      const H = 208;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, W, H);
+
+      const peakX = W * 0.49;
+      const peakY = 14;
+      const seed = 53;
+
+      function silhouetteY(x) {
+        const dx = (x - peakX) / (W * 0.44);
+        const main = Math.exp(-dx * dx * 2.15) * (H - peakY + 16);
+        const subL = Math.exp(-Math.pow((x - W * 0.16) / (W * 0.24), 2)) * 84;
+        const subR = Math.exp(-Math.pow((x - W * 0.84) / (W * 0.22), 2)) * 90;
+        const jag = (fbm(x * 0.042, seed, 5, seed) - 0.5) * 32;
+        return Math.max(peakY - 2, H - (main + subL + subR + jag));
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 2) ctx.lineTo(x, silhouetteY(x));
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.clip();
+
+      // Base deep forest-granite mountain fill
+      const baseGrad = ctx.createLinearGradient(0, peakY, W, H);
+      baseGrad.addColorStop(0, '#445240');
+      baseGrad.addColorStop(0.45, '#2b3828');
+      baseGrad.addColorStop(1, '#1a2318');
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Sunlit golden-warm alpine rock faces on right & upper crest (matching Sunset Peak Ascent)
+      for (let i = 0; i < 65; i++) {
+        const side = hash2(i, 1, seed) > 0.42 ? 1 : -1;
+        const t = i / 65;
+        const x0 = peakX + side * t * (W * 0.44) + (hash2(i, 2, seed) - 0.5) * 28;
+        const y0 = peakY + t * (H * 0.72);
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + side * (28 + hash2(i, 3, seed) * 36), y0 + 38 + hash2(i, 4, seed) * 44);
+        ctx.lineTo(x0 - side * 14, y0 + 48);
+        ctx.closePath();
+
+        if (side > 0) {
+          const isHighlight = hash2(i, 5, seed) > 0.48;
+          ctx.fillStyle = isHighlight
+            ? `rgba(244, 232, 198, ${0.24 + hash2(i, 6, seed) * 0.44})`
+            : `rgba(176, 168, 128, ${0.22 + hash2(i, 7, seed) * 0.34})`;
+        } else {
+          ctx.fillStyle = `rgba(20, 30, 18, ${0.32 + hash2(i, 8, seed) * 0.42})`;
+        }
+        ctx.fill();
+      }
+
+      // Warm golden sunset light sweep on upper-right ridge
+      const sunSweep = ctx.createRadialGradient(peakX + 34, peakY + 46, 8, peakX + 34, peakY + 46, W * 0.48);
+      sunSweep.addColorStop(0, 'rgba(255, 240, 195, 0.38)');
+      sunSweep.addColorStop(0.55, 'rgba(218, 196, 126, 0.12)');
+      sunSweep.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = sunSweep;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    /* =========================================================================
+       4. BOTTOM RIGHT 3 CARDS ISOLATED PEAKS
+       ========================================================================= */
+    function renderCardMountain(canvasId, style) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = 225;
+      const H = 104;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, W, H);
+
+      const peakX = W * 0.5;
+      const peakY = 10;
+      const seed = style === 'emerald' ? 12 : style === 'snow' ? 27 : 41;
+
+      function profileY(x) {
+        const dx = (x - peakX) / (W * 0.36);
+        let base;
+        if (style === 'snow') base = Math.exp(-dx * dx * 1.95) * (H - peakY + 6);
+        else if (style === 'granite') base = Math.exp(-Math.abs(dx) * 2.15) * (H - peakY + 8);
+        else base = Math.exp(-dx * dx * 2.35) * (H - peakY + 4);
+        const jag = (fbm(x * 0.055, seed, 4, seed) - 0.5) * (style === 'granite' ? 22 : 14);
+        return Math.max(peakY, H - (base + jag));
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 2) ctx.lineTo(x, profileY(x));
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.clip();
+
+      if (style === 'emerald') {
+        const g = ctx.createLinearGradient(peakX - 65, peakY, peakX + 75, H);
+        g.addColorStop(0, '#3a4b3f');
+        g.addColorStop(0.5, '#25332a');
+        g.addColorStop(1, '#141c17');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        for (let i = 0; i < 34; i++) {
+          const side = i % 2 === 0 ? 1 : -1;
+          const t = i / 34;
+          const x0 = peakX + side * t * 60;
+          const y0 = peakY + t * 62;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x0 + side * 34, y0 + 44);
+          ctx.lineTo(x0 - side * 12, y0 + 48);
+          ctx.closePath();
+          ctx.fillStyle = side > 0
+            ? `rgba(112, 134, 114, ${0.18 + hash2(i, 2, seed) * 0.28})`
+            : `rgba(12, 18, 15, ${0.32 + hash2(i, 3, seed) * 0.36})`;
+          ctx.fill();
+        }
+      } else if (style === 'snow') {
+        const g = ctx.createLinearGradient(peakX, peakY, peakX, H);
+        g.addColorStop(0, '#eef1f3');
+        g.addColorStop(0.45, '#8c8a86');
+        g.addColorStop(1, '#3e3834');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        for (let i = 0; i < 28; i++) {
+          const frac = (i / 28) * 2 - 1;
+          ctx.beginPath();
+          ctx.moveTo(peakX + frac * 12, peakY + 4);
+          ctx.lineTo(peakX + frac * 110, H + 4);
+          ctx.lineTo(peakX + frac * 110 + 11, H + 4);
+          ctx.closePath();
+          ctx.fillStyle = frac < 0
+            ? `rgba(42, 36, 32, ${0.35 + hash2(i, 5, seed) * 0.42})`
+            : `rgba(74, 68, 62, ${0.22 + hash2(i, 6, seed) * 0.25})`;
+          ctx.fill();
+        }
+
+        for (let i = 0; i < 18; i++) {
+          const frac = (i / 18) * 1.4 - 0.35;
+          ctx.beginPath();
+          ctx.moveTo(peakX + frac * 9, peakY + 1);
+          ctx.lineTo(peakX + frac * 86 + 10, H * 0.88);
+          ctx.lineTo(peakX + frac * 86 - 4, H * 0.92);
+          ctx.closePath();
+          ctx.fillStyle = `rgba(248, 250, 252, ${0.35 + hash2(i, 9, seed) * 0.48})`;
+          ctx.fill();
+        }
+      } else {
+        const g = ctx.createLinearGradient(peakX - 55, peakY, peakX + 55, H);
+        g.addColorStop(0, '#5a6065');
+        g.addColorStop(0.5, '#2b343d');
+        g.addColorStop(1, '#19222b');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        for (let i = 0; i < 36; i++) {
+          const side = i % 2 === 0 ? 1 : -1;
+          const t = i / 36;
+          const x0 = peakX + (hash2(i, 1, seed) - 0.5) * 84 * t;
+          const y0 = peakY + t * 66;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x0 + side * 24, y0 + 34);
+          ctx.lineTo(x0 - side * 10, y0 + 36);
+          ctx.closePath();
+          ctx.fillStyle = side > 0
+            ? `rgba(218, 198, 168, ${0.22 + hash2(i, 3, seed) * 0.35})`
+            : `rgba(18, 26, 36, ${0.38 + hash2(i, 4, seed) * 0.42})`;
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    /* =========================================================================
+       5. INTERACTIVITY & SYNC
+       ========================================================================= */
+    function updateHeroCard(index) {
+      activeTrailIndex = ((index % TRAILS.length) + TRAILS.length) % TRAILS.length;
+      const t = TRAILS[activeTrailIndex];
+
+      document.getElementById('heroSubtitle').textContent = t.subtitle;
+      document.getElementById('heroTitle').textContent = t.title;
+      document.getElementById('heroRating').innerHTML = `${t.rating}<span>/5</span>`;
+      document.getElementById('heroDiffText').textContent = t.difficulty;
+      document.getElementById('heroReviews').textContent = t.reviews;
+      document.getElementById('heroWalkType').textContent = t.walkType;
+      document.getElementById('heroLength').textContent = t.length;
+      document.getElementById('heroEst').textContent = t.est;
+      document.getElementById('heroElev').textContent = t.elev;
+      document.getElementById('heroRoute').textContent = t.route;
+
+      document.getElementById('heroDiffDot').className = `status-dot ${t.diffClass}`;
+      document.getElementById('heroFavBtn').classList.toggle('liked', t.liked);
+      document.getElementById('floatingDetail').classList.remove('hidden');
+
+      document.querySelectorAll('.trail-card').forEach(c => {
+        c.classList.toggle('selected', Number(c.dataset.trail) === activeTrailIndex);
+      });
+      document.querySelectorAll('.map-pin').forEach(p => {
+        p.classList.toggle('active', Number(p.dataset.trail) === activeTrailIndex);
+      });
+
+      renderHeroMountain(t);
+    }
+
+    function applyMapTransform() {
+      const el = document.getElementById('mapTransform');
+      const tilt = is3D ? 'perspective(1200px) rotateX(9deg)' : '';
+      el.style.transform = `${tilt} translate(${mapPanX}px, ${mapPanY}px) scale(${mapZoom})`;
+    }
+
+    // Top Nav
+    document.querySelectorAll('.nav-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+      });
+    });
+
+    // Curated / Community Trails Switcher
+    document.querySelectorAll('.mode-pill-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-pill-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    // Filter Pills
+    document.querySelectorAll('.filter-pill').forEach(pill => {
+      pill.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const wasActive = pill.classList.contains('active');
+        document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+        if (!wasActive) pill.classList.add('active');
+      });
+    });
+
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+    });
+
+    // Search Popover
+    const searchBtn = document.getElementById('searchToggleBtn');
+    const searchPop = document.getElementById('searchPopover');
+    const searchInput = document.getElementById('trailSearchInput');
+
+    searchBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      searchPop.classList.toggle('open');
+      if (searchPop.classList.contains('open')) setTimeout(() => searchInput.focus(), 160);
+    });
+
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) return;
+      const found = TRAILS.findIndex(t => t.title.toLowerCase().includes(q));
+      if (found !== -1) updateHeroCard(found);
+    });
+
+    // Hero Card Controls
+    document.getElementById('closeDetailBtn').addEventListener('click', () => {
+      document.getElementById('floatingDetail').classList.add('hidden');
+    });
+
+    document.getElementById('heroFavBtn').addEventListener('click', () => {
+      TRAILS[activeTrailIndex].liked = !TRAILS[activeTrailIndex].liked;
+      document.getElementById('heroFavBtn').classList.toggle('liked', TRAILS[activeTrailIndex].liked);
+    });
+
+    document.getElementById('heroPrevBtn').addEventListener('click', () => updateHeroCard(activeTrailIndex - 1));
+    document.getElementById('heroNextBtn').addEventListener('click', () => updateHeroCard(activeTrailIndex + 1));
+    document.getElementById('expandBlueBtn').addEventListener('click', () => {
+      document.getElementById('floatingDetail').classList.toggle('expanded');
+    });
+
+    // Bottom Cards & Map Pins
+    document.querySelectorAll('.trail-card').forEach(card => {
+      card.addEventListener('click', () => updateHeroCard(Number(card.dataset.trail)));
+    });
+
+    document.querySelectorAll('.card-fav-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        btn.classList.toggle('liked');
+      });
+    });
+
+    document.getElementById('carouselNextBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      updateHeroCard(activeTrailIndex + 1);
+    });
+
+    document.querySelectorAll('.map-pin').forEach(pin => {
+      pin.addEventListener('click', (e) => {
+        e.stopPropagation();
+        updateHeroCard(Number(pin.dataset.trail));
+      });
+    });
+
+    // Map Controls Dock
+    document.getElementById('btn3D').addEventListener('click', function () {
+      is3D = !is3D;
+      this.classList.toggle('active', is3D);
+      applyMapTransform();
+    });
+
+    document.getElementById('btnZoomIn').addEventListener('click', () => {
+      mapZoom = Math.min(1.65, mapZoom + 0.14);
+      applyMapTransform();
+    });
+
+    document.getElementById('btnZoomOut').addEventListener('click', () => {
+      mapZoom = Math.max(0.88, mapZoom - 0.14);
+      applyMapTransform();
+    });
+
+    document.getElementById('btnLocate').addEventListener('click', () => {
+      mapZoom = 1; mapPanX = 0; mapPanY = 0;
+      applyMapTransform();
+    });
+
+    document.getElementById('btnLayers').addEventListener('click', function () {
+      showContours = !showContours;
+      this.classList.toggle('active', !showContours);
+      renderTerrainMap();
+    });
+
+    // Map Pan Dragging
+    let isDragging = false, startX = 0, startY = 0;
+    const mapStage = document.getElementById('mapStage');
+
+    mapStage.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.map-pin')) return;
+      isDragging = true;
+      startX = e.clientX - mapPanX;
+      startY = e.clientY - mapPanY;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      mapPanX = Math.max(-160, Math.min(160, e.clientX - startX));
+      mapPanY = Math.max(-120, Math.min(120, e.clientY - startY));
+      applyMapTransform();
+    });
+
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    function initAll() {
+      renderTerrainMap();
+      renderHeroMountain(TRAILS[activeTrailIndex]);
+      renderTallFeaturedPeak();
+      renderCardMountain('cardPeak0', 'emerald');
+      renderCardMountain('cardPeak1', 'snow');
+      renderCardMountain('cardPeak2', 'granite');
+      applyMapTransform();
+    }
+
+    window.addEventListener('resize', () => {
+      clearTimeout(window.__resizeTimer);
+      window.__resizeTimer = setTimeout(() => {
+        renderTerrainMap();
+        renderTallFeaturedPeak();
+      }, 120);
+    });
+
+    initAll();
+  </script>
+</body>
+</html>

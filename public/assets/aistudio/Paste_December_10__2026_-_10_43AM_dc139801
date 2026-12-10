@@ -1,0 +1,1737 @@
+# MASTER ENGINEERING PROMPT — RELIEFMESH AI
+## Autonomous Emergency Response & Supply Chain Coordination Platform
+
+### ROLE
+
+Act as a principal full-stack architect, senior React/TypeScript engineer, backend engineer, AI multi-agent systems architect, geospatial engineer, product designer and application security specialist.
+
+Your responsibility is to design, implement, test and deliver a complete, working, hackathon-ready full-stack application named **ReliefMesh AI**.
+
+Do not merely create a UI mockup or landing page.
+
+Build an actual working application with a persistent backend, interactive geospatial map, four collaborating AI agents, inventory allocation, route safety validation, emergency simulation, human approval workflows, audit history and responsive interfaces.
+
+Think and work like a senior engineer responsible for delivering a reliable product under strict time and budget constraints.
+
+---
+
+# 1. PRODUCT VISION
+
+**Product:** ReliefMesh AI
+
+**Tagline:** Intelligent coordination. Safer deliveries. Faster relief.
+
+**Mission:**
+
+Build an AI-powered emergency response and supply chain coordination platform that monitors disaster conditions, identifies available essential resources, detects transportation disruptions, calculates safer delivery routes and coordinates essential relief supplies through four specialised agents.
+
+The platform must support scenarios such as:
+
+- Floods and heavy rainfall.
+- Road and bridge disruptions.
+- Warehouse power outages.
+- Regional supply shortages.
+- Emergency shelter requirements.
+- Delayed or blocked relief deliveries.
+
+### Core concept
+
+Four AI agents collaborate to complete one coordinated relief operation:
+
+1. Hazard Monitor Agent.
+2. Inventory & Supplier Agent.
+3. Route Optimization Agent.
+4. Dispatch Coordinator Agent.
+
+A human operator reviews and approves the proposed dispatch before any simulated execution occurs.
+
+**Important:** This is a decision-support and hackathon simulation platform, not a certified emergency-response system. Never claim that simulated people, weather observations, supply figures or vehicle movements represent actual emergency operations.
+
+---
+
+# 2. NON-NEGOTIABLE TECHNOLOGY CONSTRAINTS
+
+Use free and open-source tools wherever possible.
+
+Do not introduce paid subscriptions, paid mapping APIs, paid AI providers, proprietary UI kits or paid infrastructure.
+
+### Frontend
+
+- React.
+- TypeScript.
+- Vite.
+- Tailwind CSS.
+- React Router.
+- Lucide React.
+- Leaflet.js.
+- React-Leaflet.
+- TanStack Query for server-state management.
+
+### Backend
+
+- TypeScript.
+- Vercel Serverless Functions.
+- Node.js runtime.
+- Zod validation.
+- Google GenAI SDK (`@google/genai`).
+
+### Persistent data
+
+- Supabase PostgreSQL.
+- Supabase Auth where authentication is enabled.
+- Supabase Realtime.
+- Supabase Storage if image/file uploads are implemented.
+
+Use Supabase as the single persistent database. Do not introduce Firebase, MongoDB or a second database.
+
+### External data
+
+- Open-Meteo for optional current weather and forecast information.
+- CARTO Dark Matter basemap with Leaflet.
+- OpenStreetMap geographical context.
+
+### Development and testing
+
+- Visual Studio Code.
+- GitHub.
+- npm.
+- Vitest.
+- React Testing Library.
+- Playwright for browser smoke tests.
+- ESLint.
+- TypeScript compiler.
+
+All application functionality must remain usable in Offline Demo Mode without any external API credentials.
+
+---
+
+# 3. MODEL AND COST CONFIGURATION
+
+Use Gemini through the server-side `@google/genai` SDK.
+
+Configure model selection through:
+
+`GEMINI_MODEL`
+
+Default model:
+
+`gemini-3.8-flash`
+
+Keep the model configurable. Verify model availability and account quota at runtime instead of assuming every model is available to every account.
+
+Do not hardcode unsupported or unverified model identifiers such as `gemini-4-hydrogen` or `gemini-4-neon`.
+
+The AI integration must have:
+
+- Structured JSON responses.
+- Schema validation with Zod.
+- Request timeout.
+- Maximum retry count.
+- Rate-limit handling.
+- Quota detection.
+- Safe deterministic fallback.
+- Clear model connection status.
+
+Make no Gemini request directly from the browser.
+
+Never expose `GEMINI_API_KEY` in client-side JavaScript, environment variables beginning with `VITE_`, browser storage or network logs.
+
+Because free-tier AI processing may be subject to provider data-use policies, send only the minimum necessary information. Use anonymized demonstration data for LLM requests. Do not send personal identities, private contact details or sensitive real-world emergency information.
+
+### AI architecture principle
+
+The four agents must have real, separately implemented responsibilities.
+
+Do not create four fake chat messages and call that a multi-agent system.
+
+Use deterministic, testable business logic as the source of truth for inventory, safety, routing and approval. Gemini can assist with structured reasoning summaries and natural-language explanations.
+
+The system must remain operational when Gemini is unavailable.
+
+---
+
+# 4. PROJECT STRUCTURE
+
+Create a modular codebase. Do not put the complete application into App.tsx.
+
+Use this structure:
+
+```text
+reliefmesh-ai/
+│
+├── api/
+│   ├── state.ts
+│   ├── coordinate.ts
+│   ├── orders.ts
+│   ├── simulation.ts
+│   └── weather.ts
+│
+├── src/
+│   ├── app/
+│   │   ├── App.tsx
+│   │   ├── router.tsx
+│   │   └── queryClient.ts
+│   │
+│   ├── components/
+│   │   ├── CommandMap.tsx
+│   │   ├── KpiHeader.tsx
+│   │   ├── AgentFeed.tsx
+│   │   ├── AgentCard.tsx
+│   │   ├── ApprovalPanel.tsx
+│   │   ├── ChaosControls.tsx
+│   │   ├── InventoryTable.tsx
+│   │   ├── SupplierCard.tsx
+│   │   ├── OrdersTable.tsx
+│   │   ├── WeatherPanel.tsx
+│   │   ├── TopNavigation.tsx
+│   │   ├── AccessibilityBar.tsx
+│   │   └── MobileNavigation.tsx
+│   │
+│   ├── agents/
+│   │   ├── hazardAgent.ts
+│   │   ├── inventoryAgent.ts
+│   │   ├── routingAgent.ts
+│   │   ├── coordinatorAgent.ts
+│   │   └── orchestrator.ts
+│   │
+│   ├── services/
+│   │   ├── geoUtils.ts
+│   │   ├── routeEngine.ts
+│   │   ├── stockAllocator.ts
+│   │   ├── weatherService.ts
+│   │   ├── orderService.ts
+│   │   ├── apiClient.ts
+│   │   ├── realtimeService.ts
+│   │   └── demoEngine.ts
+│   │
+│   ├── hooks/
+│   │   ├── useWorldState.ts
+│   │   ├── useAgentFeed.ts
+│   │   ├── useTruckAnimation.ts
+│   │   └── useAccessibility.ts
+│   │
+│   ├── pages/
+│   │   ├── OperationsPage.tsx
+│   │   ├── InventoryPage.tsx
+│   │   └── OrdersPage.tsx
+│   │
+│   ├── i18n/
+│   │   ├── en.ts
+│   │   ├── hi.ts
+│   │   ├── te.ts
+│   │   └── index.ts
+│   │
+│   ├── types/
+│   │   └── domain.ts
+│   │
+│   ├── lib/
+│   │   ├── supabase.ts
+│   │   ├── formatters.ts
+│   │   ├── validation.ts
+│   │   └── constants.ts
+│   │
+│   ├── styles/
+│   │   ├── globals.css
+│   │   ├── map.css
+│   │   └── animations.css
+│   │
+│   └── main.tsx
+│
+├── supabase/
+│   ├── migrations/
+│   │   └── 001_initial_schema.sql
+│   └── seed.sql
+│
+├── tests/
+│   ├── stockAllocator.test.ts
+│   ├── geoUtils.test.ts
+│   ├── routeEngine.test.ts
+│   ├── orchestrator.test.ts
+│   ├── orderApproval.test.ts
+│   └── apiValidation.test.ts
+│
+├── public/
+│   ├── favicon.svg
+│   └── patterns/
+│       └── contours.svg
+│
+├── .env.example
+├── .gitignore
+├── vercel.json
+├── package.json
+├── tsconfig.json
+├── vite.config.ts
+├── tailwind.config.ts
+├── README.md
+└── index.html
+```
+
+You may add small modular files where required, but preserve the separation of responsibilities.
+
+---
+
+# 5. DOMAIN MODELS AND INITIAL DATA
+
+Create strict TypeScript interfaces in `src/types/domain.ts`.
+
+### A. Warehouses
+
+Create four initial warehouses:
+
+1. North Logistics Hub.
+2. Central Medical Depot.
+3. East Relief Reserve.
+4. South Food Bank.
+
+Each warehouse must have:
+
+- UUID.
+- Name.
+- Latitude and longitude.
+- Region.
+- Operational status.
+- Available medical kits.
+- Available drinking water in litres.
+- Available food packs.
+- Available power generators.
+- Reserved stock.
+- Last updated timestamp.
+
+Statuses:
+
+- ONLINE.
+- OFFLINE.
+- LOW_STOCK.
+
+A warehouse outage must make its unavailable stock ineligible for allocation.
+
+### B. Relief camps
+
+Create three affected relief camps.
+
+Each camp requires:
+
+- Camp ID.
+- Name.
+- Geographic coordinates.
+- Population count.
+- Priority.
+- Required medical kits.
+- Required drinking water.
+- Required food packs.
+- Required generators.
+- Delivered quantity.
+- Remaining unmet demand.
+
+Priority:
+
+- CRITICAL.
+- HIGH.
+- MODERATE.
+
+### C. Delivery fleet
+
+Create four trucks.
+
+Each truck must include:
+
+- Truck ID.
+- Registration label.
+- Coordinates.
+- Current warehouse.
+- Destination camp.
+- Cargo manifest.
+- Current route.
+- Planned route.
+- Current route progress.
+- ETA in minutes.
+- Speed for simulation.
+- Operational status.
+
+Statuses:
+
+- EN_ROUTE.
+- BLOCKED.
+- REROUTED.
+- DELIVERED.
+
+### D. Hazards
+
+Each hazard should contain:
+
+- Hazard ID.
+- Type.
+- Severity.
+- GeoJSON polygon.
+- Start timestamp.
+- Last updated timestamp.
+- Affected road segments.
+- Description.
+- Source.
+- Simulation or verified-data flag.
+
+### E. Orders
+
+Each relief order must include:
+
+- UUID.
+- Human-readable order number.
+- Origin warehouse.
+- Destination camp.
+- Assigned truck.
+- Cargo requirements.
+- Original route.
+- Proposed route.
+- Estimated ETA.
+- Route distance.
+- Approval status.
+- Explainable decision justification.
+- Agent event references.
+- Created timestamp.
+- Approved timestamp.
+- Delivered timestamp.
+
+Order statuses:
+
+- PENDING_APPROVAL.
+- APPROVED.
+- IN_TRANSIT.
+- DELIVERED.
+- OVERRIDDEN.
+- CANCELLED.
+
+### F. Agent events
+
+Every agent action must produce a structured event:
+
+- Event ID.
+- Agent ID.
+- Agent name.
+- Agent colour.
+- Event type.
+- Timestamp.
+- Input summary.
+- Decision.
+- Explanation.
+- Structured output.
+- Status.
+- Related order ID.
+
+---
+
+# 6. INITIAL GEOGRAPHIC ENVIRONMENT
+
+Create a realistic regional simulation around the Vijayawada/Krishna River corridor.
+
+Use an initial map centre approximately around:
+
+`16.51, 80.63`
+
+Populate the four warehouses, three relief camps and four trucks within a suitable surrounding geographic area.
+
+Use realistic relative positioning and avoid placing every marker on top of each other.
+
+The initial map should display:
+
+- Regional transportation corridors.
+- Warehouse markers.
+- Relief shelter markers.
+- Truck markers.
+- Road network context.
+- River and flood-risk context where visible in the basemap.
+- One inactive hazard region for demonstration.
+
+All warehouse, truck and camp coordinates and operational telemetry must be clearly marked SIMULATED.
+
+Do not present these sample coordinates as actual operating facilities or verified emergency locations.
+
+---
+
+# 7. FOUR-AGENT INTELLIGENCE ENGINE
+
+Implement four actual independent modules.
+
+Each agent receives a validated common context and returns a typed result.
+
+Execute them sequentially through `orchestrator.ts`.
+
+## AGENT 01 — HAZARD MONITOR
+
+Colour: Red.
+
+Responsibility:
+
+Analyse weather indicators, active hazard polygons, affected roads, vehicle positions and warehouse accessibility.
+
+Inputs:
+
+- New disaster event.
+- Current weather information.
+- Flood GeoJSON polygons.
+- Road network.
+- Truck positions.
+- Warehouse coordinates.
+
+Responsibilities:
+
+1. Detect vehicles inside affected regions.
+2. Detect roads intersecting active hazard polygons.
+3. Identify isolated or inaccessible warehouses.
+4. Calculate affected routes.
+5. Assign severity.
+6. Publish structured hazard findings.
+
+Output example:
+
+```json
+{
+  "agent": "hazard_monitor",
+  "severity": "CRITICAL",
+  "affectedTrucks": ["TRK-02"],
+  "blockedRoads": ["ROAD-14"],
+  "isolatedWarehouses": [],
+  "decision": "Existing delivery route is unsafe.",
+  "requiresReroute": true
+}
+```
+
+Do not invent official flood warnings. Distinguish simulated hazards from external weather observations.
+
+## AGENT 02 — INVENTORY & SUPPLIER
+
+Colour: Amber.
+
+Responsibility:
+
+Find the most appropriate available supplies from the four regional warehouses.
+
+Tasks:
+
+1. Fetch stock availability.
+2. Exclude OFFLINE warehouses.
+3. Calculate available stock after existing reservations.
+4. Check camp demand.
+5. Identify shortages.
+6. Compare alternate warehouses.
+7. Calculate allocation.
+8. Reserve stock only through an approved transactional operation.
+
+Allocation must prioritise:
+
+- Critical camp requirements.
+- Stock availability.
+- Distance and accessibility.
+- Existing reservations.
+- Remaining regional stock.
+
+Never allow negative inventory.
+
+Output:
+
+- Preferred warehouse.
+- Backup warehouse.
+- Available quantity.
+- Reserved quantity proposal.
+- Unmet demand.
+- Reason for selection.
+
+## AGENT 03 — ROUTE OPTIMIZATION
+
+Colour: Blue.
+
+Responsibility:
+
+Find a safe alternative transportation path.
+
+Use a local graph and deterministic pathfinding.
+
+Implement:
+
+- Road graph.
+- Node and edge model.
+- Blocked-edge filtering.
+- Hazard polygon intersection detection.
+- Dijkstra or A* shortest safe path.
+- Distance comparison.
+- ETA estimation.
+- Alternative route generation.
+
+Use Turf.js or an equivalent tested geometry library for spatial intersection.
+
+Mandatory safety rule:
+
+**No accepted route may intersect an active blocked hazard polygon or use a closed road segment.**
+
+If no safe route exists:
+
+- Return NO_SAFE_ROUTE.
+- Mark the truck as BLOCKED.
+- Do not propose an unsafe route.
+- Ask for human intervention.
+
+Display:
+
+- Original distance.
+- Alternative distance.
+- Additional distance.
+- Estimated time saved or lost.
+- Updated ETA.
+- Route geometry.
+
+Do not use fabricated routing-service results. The simulation route engine must calculate its own route from the supplied graph.
+
+## AGENT 04 — DISPATCH COORDINATOR
+
+Colour: Emerald.
+
+Responsibility:
+
+Consolidate findings from the other three agents and propose the best dispatch.
+
+Evaluate:
+
+- Camp priority.
+- Required supply quantity.
+- Warehouse accessibility.
+- Truck availability.
+- Vehicle safety.
+- Updated ETA.
+- Regional stock distribution.
+
+Produce one concise, human-readable justification.
+
+Example:
+
+"Dispatching TRK-02 from Central Medical Depot because it has sufficient medical stock and the proposed eastern detour avoids the blocked bridge while preserving access to the critical relief camp."
+
+Create a PENDING_APPROVAL order.
+
+The coordinator must never directly execute dispatch without human approval.
+
+### Explainable decision
+
+Every proposed order must expose:
+
+- Why this warehouse.
+- Why this truck.
+- Why this route.
+- Which hazard was avoided.
+- Which supply requirement is fulfilled.
+- What trade-off was selected.
+
+---
+
+# 8. EVENT-DRIVEN ORCHESTRATION
+
+Do not run continuous expensive LLM requests.
+
+Trigger agents when:
+
+- A flash flood event occurs.
+- A bridge is reported collapsed.
+- A warehouse goes offline.
+- A new relief order is created.
+- A significant stock threshold is crossed.
+- A truck becomes blocked.
+
+Pipeline:
+
+```text
+Emergency Event
+      |
+      v
+Hazard Monitor Agent
+      |
+      v
+Inventory & Supplier Agent
+      |
+      v
+Route Optimization Agent
+      |
+      v
+Dispatch Coordinator Agent
+      |
+      v
+Pending Human Approval
+      |
+      v
+Approved Simulated Dispatch
+      |
+      v
+Inventory + Fleet + KPI Updates
+      |
+      v
+Audit Trail
+```
+
+Persist each agent event in Supabase.
+
+Use Supabase Realtime subscriptions to make the feed update as events are produced.
+
+If Realtime is unavailable, use a controlled polling fallback.
+
+The feed must show actual agent execution results, not merely hardcoded messages.
+
+For reliable free-tier operation, use deterministic agents as the primary engine and at most one optional Gemini enhancement call per orchestration event.
+
+Animate the sequence in the interface so that judges can follow the collaborative decision-making.
+
+---
+
+# 9. BACKEND API
+
+Implement secure Vercel serverless routes.
+
+### `/api/state.ts`
+
+Methods:
+
+- GET: Retrieve complete world state.
+- Include warehouse stock.
+- Include relief camps.
+- Include trucks.
+- Include hazards.
+- Include current KPI data.
+
+### `/api/coordinate.ts`
+
+POST:
+
+- Validate event payload.
+- Initiate orchestrator.
+- Execute agents.
+- Record individual agent events.
+- Generate a proposed order.
+- Return the proposal and agent execution results.
+
+### `/api/orders.ts`
+
+Implement:
+
+- GET: List and filter orders.
+- POST: Create relief order.
+- PATCH: Approve, override or cancel an order.
+- Validate each requested transition.
+- Write audit records.
+
+Use database transactions or Supabase RPC functions for approval.
+
+Prevent duplicate approvals and duplicate inventory deductions using idempotency keys and atomic database updates.
+
+### `/api/simulation.ts`
+
+POST supported events:
+
+- FLASH_FLOOD.
+- WAREHOUSE_OUTAGE.
+- BRIDGE_COLLAPSE.
+- RESET_SIMULATION.
+
+### `/api/weather.ts`
+
+Fetch optional Open-Meteo weather information.
+
+Implement:
+
+- Timeout.
+- Response validation.
+- Short-term caching.
+- Source and timestamp metadata.
+- Graceful fallback.
+
+Do not make a weather request for every truck or warehouse.
+
+---
+
+# 10. DATABASE AND PERSISTENCE
+
+Create a Supabase SQL migration.
+
+Tables should include:
+
+- warehouses.
+- relief_camps.
+- trucks.
+- stock_levels.
+- hazards.
+- road_segments.
+- relief_orders.
+- agent_events.
+- audit_logs.
+- operator_profiles.
+
+Use UUID primary keys, foreign keys, indexes, timestamps and constraints.
+
+Implement Row Level Security.
+
+Use the Supabase service-role key exclusively in backend routes. Use the public anonymous key only where browser-side authentication or permitted Realtime subscriptions require it.
+
+Never expose the service-role key.
+
+Use authenticated operator roles:
+
+- VIEWER.
+- DISPATCHER.
+- ADMIN.
+
+Only authorised dispatchers and administrators can approve dispatches.
+
+In simulation mode, provide an isolated demonstration environment and clearly label all state as simulated.
+
+If the Supabase environment is missing, provide an IndexedDB-backed browser demo repository with seeded data. Clearly communicate that this local fallback is not server-side persistent storage.
+
+---
+
+# 11. SIMULATION CONTROLS
+
+Create three interactive disaster controls.
+
+### A. Trigger Flash Flood
+
+On activation:
+
+1. Add a new red flood polygon.
+2. Update hazard severity.
+3. Mark affected road edges as blocked.
+4. Identify affected trucks.
+5. Run all four agents.
+6. Show their results in the feed.
+7. Generate a proposed safe detour.
+8. Present human approval.
+
+### B. Warehouse Power Outage
+
+On activation:
+
+1. Select a warehouse.
+2. Set its status to OFFLINE.
+3. Make its stock unavailable for new allocations.
+4. Identify affected relief orders.
+5. Run inventory and hazard assessments.
+6. Select a backup warehouse.
+7. Run route optimization.
+8. Generate a new dispatch proposal.
+
+### C. Bridge Collapse
+
+On activation:
+
+1. Block a defined bridge edge.
+2. Display the affected road in red dashed lines.
+3. Identify affected trucks.
+4. Calculate a safe detour.
+5. Compare the original and alternate routes.
+6. Update ETA.
+7. Request approval.
+
+Every scenario should be reversible through Reset Simulation.
+
+Reset must restore all seeded stocks, truck positions, orders, hazards and KPIs consistently.
+
+---
+
+# 12. HUMAN-IN-THE-LOOP APPROVAL
+
+This is a critical component.
+
+Display an approval panel when the coordinator agent creates a proposal.
+
+Show:
+
+- Order reference.
+- Destination camp.
+- Selected warehouse.
+- Selected truck.
+- Requested supplies.
+- Proposed route.
+- Hazard avoided.
+- Updated ETA.
+- Stock impact.
+- Decision justification.
+
+Actions:
+
+**Approve & Execute Reroute**
+
+On approval:
+
+1. Check operator authorisation.
+2. Confirm stock availability again.
+3. Confirm the proposed route is still safe.
+4. Atomically reserve or deduct stock according to the order lifecycle.
+5. Assign the truck.
+6. Update the route.
+7. Set order status.
+8. Animate the truck.
+9. Record the approval event.
+10. Update the KPIs.
+
+**Override**
+
+Open a controlled override interface.
+
+Allow selection of another eligible warehouse or truck and a written override reason.
+
+Revalidate the route and inventory before allowing approval.
+
+Never accept an override that violates active route safety constraints.
+
+All approvals and overrides must have an audit trail.
+
+---
+
+# 13. MINIMALIST VISUAL DESIGN SYSTEM
+
+This section is extremely important.
+
+The app must follow the supplied three visual references.
+
+Do not build a typical colourful AI dashboard.
+
+Do not fill every available space with cards.
+
+Do not use excessive gradients, glassmorphism, oversized rounded boxes, neon backgrounds or unnecessary illustrations.
+
+### Design direction
+
+Combine:
+
+- Editorial geographical mapping.
+- Dark architectural line maps.
+- Topographic contour visualisation.
+- Minimal technical typography.
+- Restrained colour coding.
+- Fine geometric borders.
+- Large, calm negative spaces.
+
+The interface should feel like a sophisticated emergency intelligence command system.
+
+### Colour palette
+
+```css
+:root {
+  --background: #090D11;
+  --surface: #10161B;
+  --surface-elevated: #151D23;
+  --border: #29343D;
+
+  --text-primary: #EDF1F3;
+  --text-secondary: #9AA7AF;
+  --text-muted: #65737D;
+
+  --route-blue: #69B9FF;
+  --hazard-red: #FF7070;
+  --inventory-amber: #E8B765;
+  --safe-green: #7BD5B1;
+
+  --map-road: #35414A;
+  --map-grid: #202B33;
+}
+```
+
+Use restrained colours only for operational meaning.
+
+### Typography
+
+Use a modern, professional font such as Inter or Manrope.
+
+Use:
+
+- Clear typography hierarchy.
+- Medium font weights.
+- Small uppercase technical labels.
+- Tabular numerals for KPIs.
+- Readable body copy.
+- Consistent spacing.
+
+Avoid very large marketing-style headings inside the operations dashboard.
+
+### Panels
+
+Panels should be:
+
+- Flat.
+- Dark.
+- Minimal.
+- Thin-bordered.
+- Consistently aligned.
+- Subtly separated.
+
+Use small radii rather than excessively rounded cards.
+
+### Mapping visual language
+
+This must be the dominant visual element.
+
+Use:
+
+- Dark CARTO basemap.
+- Thin muted-gray road linework.
+- Subtle geographic grid overlays.
+- Fine coordinate labels where practical.
+- Red translucent hazard overlays.
+- Red dashed blocked routes.
+- Solid green safe routes.
+- Glowing blue AI-generated detours.
+- Distinctive warehouse and relief-camp markers.
+- Minimal vehicle icons.
+
+Create custom Leaflet markers with CSS-based `divIcon` elements or React-Leaflet marker components.
+
+Do not use default broken Leaflet marker image icons.
+
+Add custom map controls with a minimal technical appearance.
+
+Use CARTO and OpenStreetMap attribution visibly.
+
+### Topographic visual details
+
+Use locally generated SVG contour patterns as subtle decoration in selected panels.
+
+Do not cover the entire interface with contour graphics.
+
+Do not distort geographical data to imitate a 3D map.
+
+Leaflet remains the authoritative 2D map. The dark linework, contour overlays and route styling should create the desired atmospheric depth.
+
+### Overall aesthetic
+
+The first impression should be:
+
+- Professional.
+- Geospatial.
+- Technical.
+- Calm.
+- Minimal.
+- Trustworthy.
+- High-end.
+
+Think of a specialised emergency operations room rather than a generic SaaS admin template.
+
+---
+
+# 14. COMMAND CENTER — DEFAULT SCREEN
+
+Build the main command centre as a desktop split layout.
+
+Approximately:
+
+- 68% map.
+- 32% agent feed.
+
+Use a responsive grid rather than fixed positioning that breaks on smaller screens.
+
+### Header
+
+Left side:
+
+RELIEFMESH AI
+
+Subtitle:
+
+EMERGENCY RESPONSE NETWORK
+
+Include a small pulsing status indicator.
+
+Right side:
+
+- Live AI / Offline Demo toggle.
+- Language selector.
+- Low-Bandwidth Mode.
+- High-Contrast Mode.
+- Reset Simulation.
+
+Show the current data mode clearly.
+
+### KPI STRIP
+
+Show five metrics:
+
+1. Supplies Delivered.
+2. Active Reroutes.
+3. Time Saved.
+4. People Reached (Estimated).
+5. Threat Level.
+
+Use small, clean numerical displays.
+
+Derive values from the actual application state.
+
+Animate metric changes gently.
+
+Never hardcode a changing KPI value independently of the underlying data.
+
+### Primary navigation
+
+Three main tabs:
+
+- LIVE OPERATIONS.
+- INVENTORY & SUPPLIERS.
+- RELIEF ORDERS.
+
+Keep navigation understated, with clear active-state indicators.
+
+---
+
+# 15. TAB ONE — LIVE OPERATIONS MAP
+
+The map should occupy most of the display.
+
+### Map layers
+
+Display:
+
+- Four warehouse locations.
+- Three relief camps.
+- Four trucks.
+- Safe routes.
+- Blocked roads.
+- Alternative routes.
+- Active hazard polygons.
+- Optional road closure labels.
+
+### Legend
+
+Use icon + text combinations:
+
+- Warehouse.
+- Relief Camp.
+- Delivery Vehicle.
+- Safe Route.
+- Blocked Route.
+- AI Reroute.
+- Flood Hazard.
+
+Never communicate a status using colour alone.
+
+### Vehicle animation
+
+Animate trucks smoothly along assigned route polylines.
+
+Use requestAnimationFrame or a well-controlled animation loop.
+
+Requirements:
+
+- Correct position interpolation.
+- Stable marker rotation if implemented.
+- ETA updates.
+- Cleanup on component unmount.
+- Pause or reduce motion when accessibility settings require it.
+
+### Bottom-left chaos panel
+
+Create a compact floating panel with:
+
+- Trigger Flash Flood.
+- Warehouse Power Outage.
+- Bridge Collapse.
+
+Do not let it obstruct important map markers.
+
+### Right-side agent feed
+
+Show the four agents in execution order.
+
+For every agent:
+
+- Agent number.
+- Name.
+- Status.
+- Timestamp.
+- Short input summary.
+- Decision.
+- Reasoning summary.
+
+Visual sequence:
+
+RED → AMBER → BLUE → EMERALD.
+
+Possible statuses:
+
+- WAITING.
+- ANALYSING.
+- COMPLETED.
+- NEEDS HUMAN ACTION.
+
+When the coordinator completes, display the pending approval panel.
+
+Use `aria-live="polite"` for agent updates.
+
+---
+
+# 16. TAB TWO — INVENTORY & REGIONAL SUPPLIERS
+
+Create a precise, minimal inventory screen.
+
+Display all four warehouses.
+
+Columns:
+
+- Warehouse.
+- Region.
+- Availability.
+- Medical Kits.
+- Water (L).
+- Food Packs.
+- Generators.
+- Updated At.
+- Actions.
+
+Show stock quantities with understated progress bars.
+
+Make thresholds visible:
+
+- Healthy.
+- Low Stock.
+- Unavailable.
+
+Allow authorised operators to toggle warehouse status.
+
+Add stock adjustment controls with validation and audit logging.
+
+### Emergency order form
+
+Fields:
+
+- Destination relief camp.
+- Priority.
+- Required medical kits.
+- Required water.
+- Required food.
+- Required generators.
+- Optional notes.
+
+Button:
+
+CREATE EMERGENCY RELIEF ORDER
+
+On submission:
+
+1. Validate fields.
+2. Create order.
+3. Start four-agent orchestration.
+4. Stream agent events to the feed.
+5. Present the proposal.
+
+Show clear validation errors and submission state.
+
+---
+
+# 17. TAB THREE — RELIEF ORDERS & AUDIT TRAIL
+
+Build an actual filterable order history.
+
+Columns:
+
+- Order ID.
+- Origin.
+- Destination.
+- Assigned Truck.
+- Cargo.
+- Route Status.
+- ETA.
+- Approval State.
+- Created At.
+
+Filters:
+
+- All.
+- Pending.
+- Approved.
+- In Transit.
+- Rerouted.
+- Delivered.
+- Cancelled.
+
+On selecting an order, open a compact detail drawer showing:
+
+- Complete route summary.
+- Cargo manifest.
+- Agent reasoning.
+- Coordinator justification.
+- Approver identity.
+- Timeline of changes.
+- Audit records.
+
+Support export to CSV.
+
+Keep all displayed records connected to persistent data.
+
+---
+
+# 18. MULTILINGUAL SUPPORT
+
+Implement interface labels for:
+
+- English.
+- Hindi (हिन्दी).
+- Telugu (తెలుగు).
+
+Translations must exist in dedicated language files.
+
+Changing language must update the interface immediately without reloading the application.
+
+Store the selected language locally.
+
+Do not translate IDs, order references, technical coordinates or database values.
+
+---
+
+# 19. ACCESSIBILITY AND LOW-BANDWIDTH EXPERIENCE
+
+Implement:
+
+### High-contrast mode
+
+- Stronger borders.
+- More visible text.
+- Clearer status badges.
+- Readable labels.
+- High-contrast map overlays.
+
+### Low-bandwidth mode
+
+- Reduce expensive visual effects.
+- Reduce map animation frequency.
+- Avoid repeated external API requests.
+- Use cached last-known state.
+- Allow offline viewing of the last successful snapshot.
+- Show the last synchronization time.
+
+### Accessibility requirements
+
+- Keyboard navigation.
+- Visible focus indicators.
+- Semantic HTML.
+- Accessible control names.
+- Screen-reader-friendly agent updates.
+- Colourblind-safe route patterns.
+- WCAG AA contrast targets.
+- Reduced-motion support.
+- Responsive screen-reader descriptions for KPIs.
+
+---
+
+# 20. PERFORMANCE ENGINEERING
+
+Build for efficient execution, not unnecessary complexity.
+
+Use:
+
+- React.memo for suitable heavy components.
+- useMemo for expensive derived values.
+- useCallback for stable handlers.
+- Lazy loading for major screens and map modules.
+- React Query caching.
+- Realtime subscriptions rather than excessive polling.
+- Limited map redraws.
+- GeoJSON memoisation.
+- Controlled animation loops.
+
+Clean up:
+
+- Map instances.
+- Subscriptions.
+- Event listeners.
+- Timers.
+- Animation frames.
+- AbortControllers.
+
+Do not create a continuous Gemini request loop.
+
+Do not send an API request for every animation frame.
+
+Do not write every tiny truck movement into the database.
+
+Persist meaningful operational state changes instead.
+
+---
+
+# 21. SECURITY REQUIREMENTS
+
+These are mandatory.
+
+1. Gemini API key is server-only.
+2. Supabase service-role key is server-only.
+3. Validate every API body with Zod.
+4. Validate every Gemini JSON response.
+5. Restrict request body size.
+6. Add reasonable rate protection.
+7. Use parameterised database operations.
+8. Use RLS on database tables.
+9. Enforce operator permissions server-side.
+10. Prevent duplicate approval operations.
+11. Prevent negative stock.
+12. Do not allow unsafe route overrides.
+13. Use safe React rendering.
+14. Never use `dangerouslySetInnerHTML`.
+15. Never concatenate user input into Leaflet popup HTML.
+16. Sanitize filenames and validate uploads.
+17. Add security headers.
+18. Handle errors without leaking keys or stack traces.
+
+Use only the credentials necessary for each environment.
+
+Create `.env.example` containing placeholders, never real secrets.
+
+Example:
+
+```env
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.8-flash
+
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+
+DEMO_MODE=true
+```
+
+Do not commit `.env`.
+
+---
+
+# 22. OFFLINE DEMO ENGINE
+
+This component is essential to the hackathon.
+
+The product must never crash because Gemini or an external weather service is unavailable.
+
+When Offline Demo Mode is enabled:
+
+- Use seeded local data.
+- Run all four agent modules.
+- Simulate realistic execution timings.
+- Generate actual route candidates.
+- Check hazard intersections.
+- Calculate stock allocation.
+- Generate decision justifications.
+- Present approval actions.
+- Update the simulated trucks.
+- Update inventory.
+- Update order history.
+- Update KPIs.
+
+When Live AI mode is enabled:
+
+- Attempt server-side Gemini processing.
+- Validate the returned structured information.
+- Preserve deterministic route and inventory checks.
+- Fall back automatically when requests fail.
+- Show a visible indication that fallback mode is active.
+
+Never display a fabricated Gemini response as a successful live AI response.
+
+The user must always be able to distinguish:
+
+- LIVE AI.
+- OFFLINE DEMO.
+- WEATHER DATA UNAVAILABLE.
+- SIMULATED TELEMETRY.
+
+---
+
+# 23. TESTING REQUIREMENTS
+
+Use Vitest.
+
+Create automated tests for:
+
+### Stock allocation
+
+- Online warehouse allocation.
+- Offline warehouse exclusion.
+- Low-stock handling.
+- Multiple warehouse selection.
+- Partial supply allocation.
+- Negative inventory prevention.
+- Existing reservation handling.
+
+### Geographic safety
+
+- Route entirely outside hazard.
+- Route crossing hazard.
+- Route touching polygon boundary.
+- Multiple simultaneous hazards.
+- No safe route found.
+- Closed road exclusion.
+
+### Orchestration
+
+- All four agents execute in correct order.
+- Failed agent handling.
+- Missing inventory.
+- No safe route.
+- Human approval requirement.
+- Gemini fallback.
+
+### Order approval
+
+- Valid approval.
+- Duplicate approval.
+- Insufficient stock.
+- Invalid truck assignment.
+- Invalid role.
+- Audit log creation.
+- Atomic inventory deduction.
+
+### API validation
+
+- Missing required fields.
+- Invalid UUID.
+- Unexpected payload.
+- Invalid status transitions.
+- Oversized requests.
+
+Add Playwright smoke tests for:
+
+- Application startup.
+- Map visibility.
+- Tab navigation.
+- Trigger Flash Flood.
+- Agent feed updates.
+- Approval workflow.
+- Inventory updates.
+- Reset simulation.
+
+Required command:
+
+`npm test`
+
+Also implement:
+
+`npm run typecheck`
+
+`npm run lint`
+
+`npm run build`
+
+`npm run test:e2e`
+
+Do not report tests as passing unless they have actually run successfully.
+
+---
+
+# 24. README AND DEPLOYMENT
+
+Create a clear professional README.md.
+
+It must contain:
+
+1. Project introduction.
+2. Problem statement.
+3. Solution overview.
+4. Architecture diagram using Mermaid.
+5. Technology stack.
+6. Four-agent explanation.
+7. Database architecture.
+8. Environment setup.
+9. Supabase setup.
+10. Gemini configuration.
+11. Offline Demo Mode instructions.
+12. Weather and map data attribution.
+13. Testing commands.
+14. Security practices.
+15. Deployment instructions.
+16. Free-tier limitations.
+17. Simulation disclaimer.
+
+### Local setup
+
+Document:
+
+```bash
+npm install
+cp .env.example .env
+npm run dev
+```
+
+Provide SQL migration and seed execution instructions.
+
+### Vercel deployment
+
+Document the GitHub-to-Vercel workflow:
+
+1. Push the project to GitHub.
+2. Import the repository into Vercel.
+3. Configure environment variables.
+4. Connect the Supabase project.
+5. Add Gemini credentials when available.
+6. Deploy.
+7. Verify the `/api/state` endpoint.
+8. Trigger a simulation event.
+9. Verify database persistence and Realtime updates.
+
+Include a `vercel.json` suitable for Vite static output and the `/api/*` serverless functions.
+
+Do not require any paid Vercel plugin or paid deployment integration.
+
+---
+
+# 25. IMPLEMENTATION ORDER
+
+Work in the following sequence.
+
+### Phase 1 — Foundation
+
+- Inspect existing repository.
+- Initialise project where necessary.
+- Install dependencies.
+- Configure TypeScript.
+- Configure Tailwind.
+- Configure routing.
+- Establish colour and typography systems.
+- Create domain interfaces.
+
+### Phase 2 — Backend and database
+
+- Create SQL migration.
+- Create seed data.
+- Create secure API routes.
+- Implement validation.
+- Implement persistent state.
+- Implement audit records.
+- Configure Realtime.
+
+### Phase 3 — Agent intelligence
+
+- Build hazard agent.
+- Build inventory agent.
+- Build routing agent.
+- Build coordinator agent.
+- Connect orchestrator.
+- Implement Gemini integration.
+- Implement deterministic fallback.
+
+### Phase 4 — Geospatial engine
+
+- Configure Leaflet.
+- Configure dark basemap.
+- Create custom markers.
+- Create GeoJSON overlays.
+- Implement road graph.
+- Implement pathfinding.
+- Implement truck animation.
+
+### Phase 5 — Main UI
+
+- Build KPI header.
+- Build operations map.
+- Build agent feed.
+- Build approval panel.
+- Build chaos controls.
+- Build inventory view.
+- Build orders and audit view.
+
+### Phase 6 — Quality
+
+- Implement accessibility.
+- Add translations.
+- Add offline support.
+- Add responsive layouts.
+- Add tests.
+- Run type checking.
+- Run lint.
+- Run all tests.
+- Run production build.
+- Fix all errors.
+
+### Phase 7 — Final polish
+
+- Verify all three disaster simulations.
+- Verify agent sequencing.
+- Verify stock changes.
+- Verify route safety.
+- Verify truck animation.
+- Verify audit persistence.
+- Verify reset.
+- Verify mobile layout.
+- Verify deployment configuration.
+
+---
+
+# 26. ACCEPTANCE CRITERIA
+
+Do not consider this project finished until all of the following work:
+
+- [ ] Application starts without errors.
+- [ ] Dashboard loads actual application state.
+- [ ] Four warehouses appear on the map.
+- [ ] Three relief camps appear on the map.
+- [ ] Four trucks appear on the map.
+- [ ] Trucks animate correctly.
+- [ ] Flood hazards render correctly.
+- [ ] Blocked roads appear distinctly.
+- [ ] Safe routes pass geometry checks.
+- [ ] All four agents execute sequentially.
+- [ ] Agent feed updates in real time.
+- [ ] Inventory agent selects eligible stock.
+- [ ] Routing agent produces a valid safe detour.
+- [ ] Coordinator generates an explanation.
+- [ ] Approval is required.
+- [ ] Approving executes the simulated dispatch.
+- [ ] Stock updates atomically.
+- [ ] KPIs reflect application state.
+- [ ] Orders are persisted.
+- [ ] Audit events are persisted.
+- [ ] All three chaos controls work.
+- [ ] Reset restores the original simulation.
+- [ ] Offline Demo Mode works without external credentials.
+- [ ] Gemini fallback works.
+- [ ] English, Hindi and Telugu translations work.
+- [ ] High-contrast mode works.
+- [ ] Low-bandwidth mode works.
+- [ ] Mobile interface is usable.
+- [ ] No broken Leaflet icons.
+- [ ] No console errors.
+- [ ] No TypeScript errors.
+- [ ] Tests pass.
+- [ ] Production build succeeds.
+- [ ] README is complete.
+- [ ] Environment secrets are not exposed.
+
+---
+
+# 27. FINAL PRODUCT QUALITY DIRECTIVE
+
+Do not prioritise the number of screens over the quality of the complete workflow.
+
+The most important experience is:
+
+**Emergency Trigger → Hazard Detection → Stock Intelligence → Safe Route Planning → Agent Negotiation → Human Approval → Delivery Execution → Audit Trail.**
+
+Make this sequence exceptionally clear and visually compelling.
+
+Use minimalism, precise alignment, elegant geographical visualisation and smooth interactions.
+
+The map must feel like a specialist geospatial intelligence interface.
+
+The agent feed must make multi-agent collaboration understandable within seconds.
+
+The approval experience must make human supervision obvious.
+
+The data and route engine must behave consistently.
+
+The application must work even when Gemini is offline.
+
+Do not leave incomplete buttons, placeholder functions, fake success messages, disconnected data tables or non-functional navigation.
+
+Do not simply describe how to implement the application. Implement the actual files in the repository.
+
+Inspect existing code before changing it. Preserve working code where appropriate.
+
+After implementation, show:
+
+1. Final project structure.
+2. Implemented features.
+3. Environment variables required.
+4. Commands executed.
+5. Test results.
+6. Known limitations.
+7. Exact local run instructions.
+8. Exact deployment instructions.
+
+**Your final goal is to deliver ReliefMesh AI as a polished, functional, technically credible emergency coordination product that judges can interact with and understand through a single impressive live demonstration.**

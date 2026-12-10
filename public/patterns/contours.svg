@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="240" viewBox="0 0 420 240" fill="none">
+  <path d="M-20 40 C 80 10, 140 85, 240 55 C 320 30, 380 65, 440 35" stroke="#9AA7AF" stroke-width="0.7" opacity="0.28"/>
+  <path d="M-20 75 C 75 45, 155 120, 250 88 C 330 62, 385 100, 440 72" stroke="#9AA7AF" stroke-width="0.7" opacity="0.24"/>
+  <path d="M-20 112 C 85 82, 165 152, 260 124 C 340 98, 390 138, 440 110" stroke="#9AA7AF" stroke-width="0.7" opacity="0.2"/>
+  <path d="M-20 150 C 90 122, 175 188, 272 160 C 348 138, 395 174, 440 150" stroke="#9AA7AF" stroke-width="0.7" opacity="0.18"/>
+  <path d="M-20 190 C 95 162, 180 222, 285 196 C 355 178, 400 208, 440 186" stroke="#9AA7AF" stroke-width="0.7" opacity="0.14"/>
+  <path d="M120 -10 V 250 M240 -10 V 250 M360 -10 V 250" stroke="#9AA7AF" stroke-width="0.5" opacity="0.1"/>
+</svg>

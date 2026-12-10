@@ -1,0 +1,363 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Operational user profile without sensitive PII (PII is isolated under private subcollection).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": {
+          "type": "string",
+          "enum": ["PLATFORM_ADMIN", "ORGANISATION_ADMIN", "EMERGENCY_COORDINATOR", "DISPATCHER", "FIELD_OFFICER", "DRIVER", "SUPPLIER", "VIEWER"]
+        },
+        "organisationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignedVehicleId": { "type": "string", "maxLength": 64 },
+        "activeRegionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schemaVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "organisationId", "activeRegionId", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document accessible strictly to the owning user or verified Platform Admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "notificationsEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "notificationsEnabled", "updatedAt"]
+    },
+    "Organisation": {
+      "title": "Organisation",
+      "description": "Verified partner organisation participating in regional relief coordination.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "shortCode": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "type": { "type": "string", "enum": ["GOVERNMENT_EMERGENCY_DEPT", "NGO", "HOSPITAL", "LOGISTICS_OPERATOR", "VOLUNTEER_NETWORK"] },
+        "regionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verifiedPartner": { "type": "boolean" },
+        "schemaVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "shortCode", "type", "regionId", "ownerId", "verifiedPartner", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "OperationalRegion": {
+      "title": "OperationalRegion",
+      "description": "Saved or monitored geographic region resolved via Nominatim geocoding.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "displayName": { "type": "string", "maxLength": 240 },
+        "country": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organisationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schemaVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "displayName", "country", "latitude", "longitude", "ownerId", "organisationId", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "Warehouse": {
+      "title": "Warehouse",
+      "description": "Registered operational supply warehouse synced in real time per region.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organisationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "regionLabel": { "type": "string", "maxLength": 120 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "status": { "type": "string", "enum": ["ONLINE", "OFFLINE", "LOW_STOCK"] },
+        "medicalKits": { "type": "number" },
+        "drinkingWaterL": { "type": "number" },
+        "foodPacks": { "type": "number" },
+        "powerGenerators": { "type": "number" },
+        "reservedMedicalKits": { "type": "number" },
+        "reservedDrinkingWaterL": { "type": "number" },
+        "reservedFoodPacks": { "type": "number" },
+        "reservedPowerGenerators": { "type": "number" },
+        "sourceType": { "type": "string", "enum": ["OPERATOR_VERIFIED", "PARTNER_REPORTED", "SIMULATED"] },
+        "verificationStatus": { "type": "string", "enum": ["UNVERIFIED", "CORROBORATED", "VERIFIED", "STALE", "REJECTED", "EXPIRED"] },
+        "schemaVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regionId", "organisationId", "ownerId", "name", "latitude", "longitude", "status", "medicalKits", "drinkingWaterL", "foodPacks", "powerGenerators", "reservedMedicalKits", "reservedDrinkingWaterL", "reservedFoodPacks", "reservedPowerGenerators", "sourceType", "verificationStatus", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "ReliefCamp": {
+      "title": "ReliefCamp",
+      "description": "Registered operational emergency camp or shelter with unmet demand.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organisationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "sector": { "type": "string", "maxLength": 120 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "population": { "type": "number" },
+        "priority": { "type": "string", "enum": ["CRITICAL", "HIGH", "MODERATE"] },
+        "unmetMedicalKits": { "type": "number" },
+        "unmetDrinkingWaterL": { "type": "number" },
+        "unmetFoodPacks": { "type": "number" },
+        "unmetPowerGenerators": { "type": "number" },
+        "sourceType": { "type": "string", "enum": ["OPERATOR_VERIFIED", "PARTNER_REPORTED", "FIELD_REPORTED", "SIMULATED"] },
+        "schemaVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regionId", "organisationId", "ownerId", "name", "latitude", "longitude", "population", "priority", "unmetMedicalKits", "unmetDrinkingWaterL", "unmetFoodPacks", "unmetPowerGenerators", "sourceType", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "SupplyTruck": {
+      "title": "SupplyTruck",
+      "description": "Live relief delivery vehicle with GPS telemetry freshness and active OSRM route.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organisationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignedDriverId": { "type": "string", "maxLength": 128 },
+        "callsign": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "registrationLabel": { "type": "string", "maxLength": 40 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "gpsAccuracyMeters": { "type": "number" },
+        "telemetryStatus": { "type": "string", "enum": ["LIVE", "DELAYED", "STALE", "OFFLINE", "SIMULATED"] },
+        "status": { "type": "string", "enum": ["EN_ROUTE", "BLOCKED", "REROUTED", "DELIVERED", "IDLE"] },
+        "originWarehouseId": { "type": "string", "maxLength": 64 },
+        "destinationCampId": { "type": "string", "maxLength": 64 },
+        "etaMinutes": { "type": "number" },
+        "routeDistanceKm": { "type": "number" },
+        "lastNote": { "type": "string", "maxLength": 240 },
+        "schemaVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regionId", "organisationId", "ownerId", "callsign", "latitude", "longitude", "telemetryStatus", "status", "etaMinutes", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "HazardZone": {
+      "title": "HazardZone",
+      "description": "Active flood, storm, or road-block hazard area synced in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organisationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "type": { "type": "string", "enum": ["FLOOD", "BRIDGE_COLLAPSE", "OUTAGE", "ROAD_BLOCKED", "STORM"] },
+        "severity": { "type": "string", "enum": ["CRITICAL", "SEVERE", "HIGH", "MODERATE"] },
+        "active": { "type": "boolean" },
+        "centerLat": { "type": "number" },
+        "centerLng": { "type": "number" },
+        "radiusMeters": { "type": "number" },
+        "description": { "type": "string", "maxLength": 400 },
+        "sourceType": { "type": "string", "enum": ["OFFICIAL_SOURCE", "PARTNER_REPORTED", "FIELD_REPORTED", "SENSOR_REPORTED", "OPERATOR_VERIFIED", "SIMULATED"] },
+        "verificationStatus": { "type": "string", "enum": ["UNVERIFIED", "CORROBORATED", "VERIFIED", "STALE", "REJECTED", "EXPIRED"] },
+        "idempotencyKey": { "type": "string", "maxLength": 100 },
+        "schemaVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regionId", "organisationId", "reporterId", "name", "type", "severity", "active", "centerLat", "centerLng", "description", "sourceType", "verificationStatus", "idempotencyKey", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "FieldIncident": {
+      "title": "FieldIncident",
+      "description": "Authenticated Field Driver SOS or road obstruction incident with lifecycle acknowledgement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organisationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "driverId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "driverName": { "type": "string", "maxLength": 80 },
+        "vehicleId": { "type": "string", "maxLength": 64 },
+        "incidentType": { "type": "string", "enum": ["SOS", "ROAD_BLOCKED", "MEDICAL_EMERGENCY", "VEHICLE_BREAKDOWN", "WATER_RISING"] },
+        "status": { "type": "string", "enum": ["OPEN", "ACKNOWLEDGED", "DISPATCHED", "RESOLVED", "CANCELLED"] },
+        "severity": { "type": "string", "enum": ["CRITICAL", "SEVERE", "HIGH", "MODERATE"] },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "locationSource": { "type": "string", "enum": ["DEVICE_GPS", "MANUAL_PIN", "REGION_CENTER_FALLBACK"] },
+        "note": { "type": "string", "maxLength": 400 },
+        "verification": { "type": "string", "enum": ["UNVERIFIED", "CORROBORATED", "VERIFIED", "REJECTED"] },
+        "source": { "type": "string", "enum": ["FIELD_REPORTED", "OPERATOR_VERIFIED"] },
+        "idempotencyKey": { "type": "string", "maxLength": 100 },
+        "acknowledgedBy": { "type": "string", "maxLength": 128 },
+        "observedAt": { "type": "string", "format": "date-time" },
+        "schemaVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regionId", "organisationId", "driverId", "incidentType", "status", "severity", "latitude", "longitude", "locationSource", "note", "verification", "source", "idempotencyKey", "observedAt", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "ReliefOrder": {
+      "title": "ReliefOrder",
+      "description": "Approved and auditable relief dispatch order with delivery proof and safety verdict.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organisationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "approverId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "originWarehouseId": { "type": "string", "maxLength": 64 },
+        "originWarehouseName": { "type": "string", "maxLength": 120 },
+        "destinationCampId": { "type": "string", "maxLength": 64 },
+        "destinationCampName": { "type": "string", "maxLength": 120 },
+        "truckId": { "type": "string", "maxLength": 64 },
+        "truckCallsign": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["PROPOSED", "APPROVED", "STOCK_RESERVED", "IN_TRANSIT", "REROUTED", "PARTIALLY_DELIVERED", "DELIVERED", "FAILED", "CANCELLED"] },
+        "etaMinutes": { "type": "number" },
+        "routeDistanceKm": { "type": "number" },
+        "corridorName": { "type": "string", "maxLength": 160 },
+        "justification": { "type": "string", "maxLength": 500 },
+        "safetyVerdict": { "type": "string", "enum": ["PASS", "PASS_WITH_WARNINGS", "REQUIRES_FIELD_CONFIRMATION", "BLOCKED"] },
+        "handoverOtp": { "type": "string", "maxLength": 12 },
+        "idempotencyKey": { "type": "string", "maxLength": 100 },
+        "schemaVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regionId", "organisationId", "approverId", "originWarehouseId", "originWarehouseName", "destinationCampId", "destinationCampName", "truckId", "status", "etaMinutes", "routeDistanceKm", "justification", "safetyVerdict", "idempotencyKey", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "EmergencyFacility": {
+      "title": "EmergencyFacility",
+      "description": "Verified or annotated real emergency facility sourced from OpenStreetMap Overpass or authorised partner datasets.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organisationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verifiedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "facilityType": { "type": "string", "enum": ["HOSPITAL", "CLINIC", "FIRE_STATION", "POLICE_STATION", "SHELTER", "WAREHOUSE", "DISASTER_OFFICE"] },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "address": { "type": "string", "maxLength": 240 },
+        "source": { "type": "string", "maxLength": 80 },
+        "sourceId": { "type": "string", "maxLength": 80 },
+        "verificationStatus": { "type": "string", "enum": ["VERIFIED_OFFICIAL", "PARTNER_VERIFIED", "COMMUNITY_REPORTED", "UNVERIFIED", "CLOSED", "UNKNOWN_STATUS"] },
+        "operationalStatus": { "type": "string", "enum": ["OPEN", "LIMITED", "CLOSED", "UNKNOWN"] },
+        "note": { "type": "string", "maxLength": 300 },
+        "schemaVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regionId", "organisationId", "verifiedBy", "name", "facilityType", "latitude", "longitude", "source", "sourceId", "verificationStatus", "operationalStatus", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "DecisionAudit": {
+      "title": "DecisionAudit",
+      "description": "Immutable operational audit log record (create-only).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organisationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityId": { "type": "string", "maxLength": 80 },
+        "details": { "type": "string", "maxLength": 500 },
+        "schemaVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regionId", "organisationId", "actorId", "actorRole", "action", "entityId", "details", "schemaVersion", "createdAt"]
+    },
+    "DisasterAlertRecord": {
+      "title": "DisasterAlertRecord",
+      "description": "Normalized GDACS or validated CAP 1.2 alert persisted with non-destructive expiry tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organisationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ingestedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "provider": { "type": "string", "maxLength": 60 },
+        "externalId": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 180 },
+        "severity": { "type": "string", "enum": ["CRITICAL", "SEVERE", "HIGH", "MODERATE", "MINOR"] },
+        "verificationStatus": { "type": "string", "enum": ["VERIFIED", "CORROBORATED", "UNVERIFIED", "EXPIRED", "REJECTED"] },
+        "sourceType": { "type": "string", "enum": ["OFFICIAL_SOURCE", "PARTNER_REPORTED", "SIMULATED"] },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "schemaVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regionId", "organisationId", "ingestedBy", "provider", "externalId", "title", "severity", "verificationStatus", "sourceType", "expiresAt", "schemaVersion", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Non-PII operational profile, active region, and organisation membership."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Strictly isolated owner/admin-only PII (email & notification preferences)."
+    },
+    "/organisations/{orgId}": {
+      "schema": { "$ref": "#/entities/Organisation" },
+      "description": "Participating relief organisations."
+    },
+    "/regions/{regionId}": {
+      "schema": { "$ref": "#/entities/OperationalRegion" },
+      "description": "Saved operational monitoring areas."
+    },
+    "/warehouses/{warehouseId}": {
+      "schema": { "$ref": "#/entities/Warehouse" },
+      "description": "Real-time regional relief supply warehouses."
+    },
+    "/relief_camps/{campId}": {
+      "schema": { "$ref": "#/entities/ReliefCamp" },
+      "description": "Real-time registered relief camps and demand ledgers."
+    },
+    "/trucks/{truckId}": {
+      "schema": { "$ref": "#/entities/SupplyTruck" },
+      "description": "Live fleet vehicle GPS telemetry and assigned OSRM routes."
+    },
+    "/hazards/{hazardId}": {
+      "schema": { "$ref": "#/entities/HazardZone" },
+      "description": "Active flood, weather, and driver-reported road hazards."
+    },
+    "/incidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/FieldIncident" },
+      "description": "Authenticated Field Driver SOS and emergency road incidents."
+    },
+    "/relief_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/ReliefOrder" },
+      "description": "Transactional dispatch approvals and delivery proof records."
+    },
+    "/emergency_facilities/{facilityId}": {
+      "schema": { "$ref": "#/entities/EmergencyFacility" },
+      "description": "Operator-verified emergency facilities mapped from OpenStreetMap Overpass."
+    },
+    "/disaster_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/DisasterAlertRecord" },
+      "description": "Ingested GDACS and validated CAP 1.2 alerts with preserved expired history."
+    },
+    "/decision_audits/{auditId}": {
+      "schema": { "$ref": "#/entities/DecisionAudit" },
+      "description": "Append-only immutable operational audit ledger."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ReliefMesh AI",
+  "description": "AI-powered Emergency Response & Supply Chain Coordination Platform coordinating flood and disaster relief through 4 collaborating AI agents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
