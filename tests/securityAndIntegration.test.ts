@@ -24,6 +24,7 @@ import facilitiesHandler from '../api/facilities.ts';
 import routeHandler from '../api/route.ts';
 import alertsHandler from '../api/alerts.ts';
 import coordinateHandler from '../api/coordinate.ts';
+import healthHandler from '../api/health.ts';
 
 function createMockReqRes(options: {
   method: string;
@@ -225,6 +226,18 @@ describe('Real Regional Camp & World State Mapper (Zero Demo Leakage)', () => {
 });
 
 describe('API Route Integration Tests (Validation, Methods, Responses)', () => {
+  it('GET /api/health returns service status and rejects non-GET methods', () => {
+    const getHealth = createMockReqRes({ method: 'GET', url: '/api/health' });
+    healthHandler(getHealth.req, getHealth.res);
+    expect(getHealth.getStatus()).toBe(200);
+    expect(getHealth.getJson().ok).toBe(true);
+    expect(getHealth.getJson().service).toBe('reliefmesh-ai');
+
+    const badHealth = createMockReqRes({ method: 'POST', url: '/api/health' });
+    healthHandler(badHealth.req, badHealth.res);
+    expect(badHealth.getStatus()).toBe(405);
+  });
+
   it('GET /api/orders returns orders and rejects invalid POST/method calls', async () => {
     const getCtx = createMockReqRes({ method: 'GET', url: '/api/orders' });
     await ordersHandler(getCtx.req, getCtx.res);

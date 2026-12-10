@@ -12,6 +12,7 @@ import routeHandler from './api/route.ts';
 import regionsHandler from './api/regions.ts';
 import facilitiesHandler from './api/facilities.ts';
 import alertsHandler from './api/alerts.ts';
+import healthHandler from './api/health.ts';
 import v1Handler from './api/v1.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -30,14 +31,8 @@ app.use((_req, res, next) => {
   next();
 });
 
-app.get('/api/health', (_req: Request, res: Response) => {
-  res.json({
-    ok: true,
-    hasGeminiKey: Boolean(
-      process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY',
-    ),
-    model: process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen',
-  });
+app.all('/api/health', (req: Request, res: Response) => {
+  void healthHandler(req, res);
 });
 
 app.all('/api/state', (req, res) => {

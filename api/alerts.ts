@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { BoundedTtlCache } from '../src/lib/security.ts';
 import type { LiveDisasterAlert } from '../src/types/live.ts';
 import { haversineDistanceKm } from '../src/services/geoUtils.ts';
 import { checkRateLimit } from './_store.ts';
@@ -6,8 +7,8 @@ import { checkRateLimit } from './_store.ts';
 type ApiRequest = IncomingMessage & { method?: string; url?: string };
 type ApiResponse = ServerResponse;
 
-let gdacsCache: { alerts: LiveDisasterAlert[]; expiresAt: number } | null = null;
 const CACHE_TTL_MS = 10 * 60_000;
+const alertsCache = new BoundedTtlCache<string, LiveDisasterAlert[]>(20, CACHE_TTL_MS);
 const FETCH_TIMEOUT_MS = 7_500;
 
 function sendJson(res: ApiResponse, statusCode: number, payload: unknown): void {
@@ -271,19 +272,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   let providerStatus: 'GDACS_LIVE' | 'NASA_EONET_USGS_LIVE' | 'GDACS_CACHED' | 'UNAVAILABLE' =
     'GDACS_LIVE';
 
-  if (gdacsCache && Date.now() < gdacsCache.expiresAt) {
-    baseAlerts = gdacsCache.alerts;
+  const cachedAlerts = alertsCache.get('global');
+  if (cachedAlerts) {
+    baseAlerts = cachedAlerts;
     providerStatus = 'GDACS_CACHED';
   } else {
     try {
       baseAlerts = await fetchGdacsGeoJson();
-      gdacsCache = { alerts: baseAlerts, expiresAt: Date.now() + CACHE_TTL_MS };
+      alertsCache.set('global', baseAlerts);
       providerStatus = 'GDACS_LIVE';
     } catch {
       const secondary = await fetchNasaEonetAndUsgsAlerts();
       if (secondary.length > 0) {
         baseAlerts = secondary;
-        gdacsCache = { alerts: baseAlerts, expiresAt: Date.now() + CACHE_TTL_MS };
+        alertsCache.set('global', baseAlerts);
         providerStatus = 'NASA_EONET_USGS_LIVE';
       } else {
         providerStatus = 'UNAVAILABLE';

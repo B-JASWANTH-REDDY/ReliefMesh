@@ -1,7 +1,8 @@
 {
-  "name": "react-example",
+  "name": "reliefmesh-ai",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.4.0",
+  "description": "Multi-agent humanitarian disaster logistics & command platform powered by Google Gemini, Firebase Firestore, OpenStreetMap Overpass, OSRM routing, and deterministic human-in-the-loop safety governance.",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -11,7 +12,11 @@
     "clean": "rm -rf dist server.js",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "vitest run"
+    "lint:rules": "npx eslint firestore.rules",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/geoUtils.test.ts tests/routeEngine.test.ts tests/stockAllocator.test.ts tests/orchestrator.test.ts tests/fairShareAndScenario.test.ts",
+    "test:integration": "vitest run tests/liveProviders.test.ts tests/orderApproval.test.ts tests/offlineSyncAndDelivery.test.ts tests/interoperabilityAndFailureInjection.test.ts",
+    "test:security": "vitest run tests/apiValidation.test.ts tests/trustAndSafety.test.ts tests/securityAndIntegration.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

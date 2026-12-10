@@ -9,3 +9,4 @@ coverage/
 .env*
 !.env.example
 .reliefmesh*-state.json
+public/assets/aistudio/Paste_December_*
