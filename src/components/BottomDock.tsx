@@ -476,200 +476,199 @@ export const BottomDock: React.FC<BottomDockProps> = React.memo(
           </div>
         </section>
 
-        {/* TABLET (2-col) & DESKTOP (4-col Asymmetric TheTrail Layout) BOTTOM DOCK (md+) */}
+        {/* TABLET (2-col) & DESKTOP (4-col) FLUSH ALIGNED BOTTOM DOCK (md+) */}
         <section
           aria-label="Live Coordination and Regional Supply Dock"
           className="hidden md:grid fixed left-0 right-0 bottom-0 px-3 sm:px-4 md:grid-cols-2 lg:grid-cols-[1.08fr_1fr_1fr_0.96fr] gap-3 items-end z-22 pointer-events-none"
         >
-          {/* COLUMN 1: Mode Switcher Pill + Tall Featured Card (Live 4-Agent Stream / Fleet) */}
-          <div className="flex flex-col gap-2.5 pointer-events-auto">
-            {/* Switcher Pill Matching Curated Trails / Community Trails */}
-            <div className="inline-flex items-center p-1 rounded-full rm-glass-pill w-fit max-w-full">
-              <button
-                type="button"
-                onClick={() => setLeftTab('agents')}
-                className={`px-3.5 py-1.5 rounded-full text-[11px] font-medium transition-all cursor-pointer whitespace-nowrap ${
-                  leftTab === 'agents'
-                    ? 'bg-[#141618] text-white shadow-sm'
-                    : 'text-white hover:bg-white/15'
-                }`}
-              >
-                AI Agents (4)
-              </button>
-              <button
-                type="button"
-                onClick={() => setLeftTab('fleet')}
-                className={`px-3.5 py-1.5 rounded-full text-[11px] font-medium transition-all cursor-pointer whitespace-nowrap ${
-                  leftTab === 'fleet'
-                    ? 'bg-[#141618] text-white shadow-sm'
-                    : 'text-white hover:bg-white/15'
-                }`}
-              >
-                Fleet Units ({trucks.length})
-              </button>
-            </div>
-
-            {/* Tall Frosted Glass Card */}
-            <article className="relative rounded-t-[20px] rm-glass-card border-b-0 h-[var(--dock-left-h)] flex flex-col overflow-hidden">
-              {/* Header */}
-              <div className="px-4 pt-3 pb-2 flex items-center justify-between gap-2 border-b border-black/6 shrink-0">
-                <div className="min-w-0">
-                  <div className="text-[9.5px] font-medium text-[#6c7278] truncate">
-                    {lastTiming
-                      ? `Manual ~${lastTiming.manualBaselineMins}m vs ReliefMesh AI ${lastTiming.aiResponseSeconds.toFixed(1)}s`
-                      : `${activeRegionName} · ${operationalMode === 'DEMONSTRATION' ? 'Simulated Pipeline' : 'Live 4-Agent Pipeline'}`}
-                  </div>
-                  <h2 className="text-[14.5px] font-semibold text-[#141619] tracking-[-0.015em]">
-                    {leftTab === 'agents' ? 'Multi-Agent Coordination' : 'Active Delivery Fleet'}
-                  </h2>
+          {/* COLUMN 1: Flush Frosted Card (Live 4-Agent Stream / Fleet) aligned to var(--dock-card-h) */}
+          <article className="pointer-events-auto relative rounded-t-[20px] rm-glass-card border-b-0 h-[var(--dock-card-h)] flex flex-col overflow-hidden">
+            {/* Compact Header with Inline Agents/Fleet Toggle & Evidence Badge */}
+            <div className="px-3.5 py-2 flex items-center justify-between gap-2 border-b border-black/6 shrink-0">
+              <div className="min-w-0">
+                <div className="text-[9px] font-medium text-[#6c7278] truncate">
+                  {lastTiming
+                    ? `Manual ~${lastTiming.manualBaselineMins}m vs AI ${lastTiming.aiResponseSeconds.toFixed(1)}s`
+                    : `${activeRegionName} · ${operationalMode === 'DEMONSTRATION' ? 'Sim Pipeline' : 'Live 4-Agent Pipeline'}`}
                 </div>
+                <h2 className="text-[13.5px] font-semibold text-[#141619] tracking-[-0.015em] truncate">
+                  {leftTab === 'agents' ? 'Multi-Agent Coordination' : 'Active Delivery Fleet'}
+                </h2>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <div className="inline-flex items-center p-0.5 rounded-full bg-black/[0.07]">
+                  <button
+                    type="button"
+                    onClick={() => setLeftTab('agents')}
+                    className={`px-2 py-0.5 rounded-full text-[9.5px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                      leftTab === 'agents'
+                        ? 'bg-[#141618] text-white shadow-xs'
+                        : 'text-[#141619] hover:bg-black/8'
+                    }`}
+                  >
+                    Agents (4)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLeftTab('fleet')}
+                    className={`px-2 py-0.5 rounded-full text-[9.5px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                      leftTab === 'fleet'
+                        ? 'bg-[#141618] text-white shadow-xs'
+                        : 'text-[#141619] hover:bg-black/8'
+                    }`}
+                  >
+                    Fleet ({trucks.length})
+                  </button>
+                </div>
+
                 {thinkingAgent ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0b2cf2] text-white text-[10px] font-mono-num shrink-0">
-                    <Loader2 className="w-3 h-3 animate-spin" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0b2cf2] text-white text-[9.5px] font-mono-num shrink-0">
+                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
                     {thinkingAgent.agentNumber}/04
                   </span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => onInspectEvidence()}
-                    className="text-[9.5px] font-mono-num px-2 py-0.5 rounded-full bg-[#0b2cf2]/10 text-[#0b2cf2] font-semibold hover:bg-[#0b2cf2]/20 cursor-pointer shrink-0"
+                    className="text-[9.5px] font-mono-num px-2 py-0.5 rounded-full bg-[#0b2cf2]/12 text-[#0b2cf2] font-semibold hover:bg-[#0b2cf2]/20 cursor-pointer shrink-0"
                   >
                     Evidence
                   </button>
                 )}
               </div>
+            </div>
 
-              {/* Grand Prize Differentiator: Live Animated 4-Agent Network Graph */}
-              {leftTab === 'agents' && (
-                <AgentNetworkGraph
-                  thinkingRole={thinkingAgent?.role ?? null}
-                  completedRoles={completedRoles}
-                  safetyVerdict={safetyVerdict}
-                  hasConflictLoop={safetyVerdict === 'BLOCKED' || threatLevel === 'CRITICAL'}
-                />
-              )}
+            {/* Grand Prize Differentiator: Live Animated 4-Agent Network Graph */}
+            {leftTab === 'agents' && (
+              <AgentNetworkGraph
+                thinkingRole={thinkingAgent?.role ?? null}
+                completedRoles={completedRoles}
+                safetyVerdict={safetyVerdict}
+                hasConflictLoop={safetyVerdict === 'BLOCKED' || threatLevel === 'CRITICAL'}
+              />
+            )}
 
-              {/* Scrollable Body */}
-              <div
-                className="flex-1 overflow-y-auto px-3.5 py-2 space-y-2 pb-[68px]"
-                aria-live="polite"
-              >
-                {leftTab === 'agents' ? (
-                  <>
-                    {thinkingAgent && (
-                      <div className="p-2.5 rounded-[12px] bg-[#0b2cf2]/10 border border-[#0b2cf2]/25 flex items-center justify-between gap-2">
-                        <div>
-                          <div className="text-[10px] font-mono-num font-semibold text-[#0b2cf2]">
-                            {thinkingAgent.agentNumber} · {thinkingAgent.agentName}
-                          </div>
-                          <div className="text-[11px] text-[#141619]">
-                            Evaluating live corridors & stock...
-                          </div>
+            {/* Scrollable Body */}
+            <div
+              className="flex-1 overflow-y-auto px-3 py-1.5 space-y-1.5 pb-[44px]"
+              aria-live="polite"
+            >
+              {leftTab === 'agents' ? (
+                <>
+                  {thinkingAgent && (
+                    <div className="p-2 rounded-[10px] bg-[#0b2cf2]/10 border border-[#0b2cf2]/25 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-[9.5px] font-mono-num font-semibold text-[#0b2cf2]">
+                          {thinkingAgent.agentNumber} · {thinkingAgent.agentName}
                         </div>
-                        <Loader2 className="w-4 h-4 animate-spin text-[#0b2cf2] shrink-0" />
+                        <div className="text-[10.5px] text-[#141619]">
+                          Evaluating live corridors & stock...
+                        </div>
                       </div>
-                    )}
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0b2cf2] shrink-0" />
+                    </div>
+                  )}
 
-                    {messages.slice(0, 8).map((msg) => (
-                      <div
-                        key={msg.id}
-                        className="p-2.5 rounded-[12px] bg-white/65 border border-white/80 hover:bg-white/90 transition-colors"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-[10px] font-mono-num font-semibold text-[#141619]">
-                            <span className={`w-2 h-2 rounded-full ${ROLE_DOT[msg.role]}`} />
-                            {msg.agentNumber} · {msg.agentName.replace(' Agent', '')}
-                          </span>
-                          <span className="text-[9.5px] font-mono-num text-[#6c7278]">
-                            {msg.status === 'NEEDS_HUMAN_ACTION' ? 'ACTION' : msg.status}
-                          </span>
-                        </div>
-                        <div className="mt-1 text-[11.5px] font-semibold text-[#141619] leading-snug">
-                          {msg.headline}
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-[#4b5258] leading-snug">
-                          {msg.decision}
-                        </div>
-                        {msg.evidenceIds && msg.evidenceIds.length > 0 && (
-                          <div className="mt-1.5 flex flex-wrap gap-1">
-                            {msg.evidenceIds.slice(0, 3).map((evId) => (
-                              <button
-                                key={evId}
-                                type="button"
-                                onClick={() => onInspectEvidence([evId])}
-                                className="px-1.5 py-0.5 rounded bg-[#0b2cf2]/10 hover:bg-[#0b2cf2]/20 text-[#0b2cf2] font-mono-num text-[9px] font-semibold cursor-pointer"
-                              >
-                                {evId}
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                  {messages.slice(0, 8).map((msg) => (
+                    <div
+                      key={msg.id}
+                      className="p-2 rounded-[10px] bg-white/65 border border-white/80 hover:bg-white/90 transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[9.5px] font-mono-num font-semibold text-[#141619]">
+                          <span className={`w-1.5 h-1.5 rounded-full ${ROLE_DOT[msg.role]}`} />
+                          {msg.agentNumber} · {msg.agentName.replace(' Agent', '')}
+                        </span>
+                        <span className="text-[9px] font-mono-num text-[#6c7278]">
+                          {msg.status === 'NEEDS_HUMAN_ACTION' ? 'ACTION' : msg.status}
+                        </span>
                       </div>
-                    ))}
-                  </>
-                ) : trucks.length === 0 ? (
-                  <div className="p-3 rounded-[12px] bg-white/70 border border-white/80 text-[11px] text-[#6c7278]">
-                    No registered vehicles in {activeRegionName} yet. Add a fleet unit via Add Hub / Camp or send a live Driver SOS.
-                  </div>
-                ) : (
-                  trucks.map((tr) => {
-                    const isSel = selectedEntity.kind === 'TRUCK' && selectedEntity.id === tr.id;
-                    return (
-                      <button
-                        key={tr.id}
-                        type="button"
-                        onClick={() => onSelectEntity({ kind: 'TRUCK', id: tr.id })}
-                        className={`w-full text-left p-2.5 rounded-[12px] border transition-all cursor-pointer ${
-                          isSel
-                            ? 'bg-[#141618] text-white border-[#141618]'
-                            : 'bg-white/70 text-[#141619] border-white/80 hover:bg-white'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[12px] font-semibold">{tr.callsign}</span>
-                          <span
-                            className={`text-[10px] font-mono-num ${
-                              isSel
-                                ? 'text-[#dbe846]'
-                                : tr.status === 'BLOCKED'
-                                  ? 'text-[#e8554e]'
-                                  : tr.status === 'REROUTED'
-                                    ? 'text-[#0b2cf2]'
-                                    : 'text-[#2f8f53]'
-                            }`}
-                          >
-                            {tr.status} · {tr.etaMinutes}m
-                          </span>
+                      <div className="mt-0.5 text-[11px] font-semibold text-[#141619] leading-snug">
+                        {msg.headline}
+                      </div>
+                      <div className="mt-0.5 text-[10.5px] text-[#4b5258] leading-snug">
+                        {msg.decision}
+                      </div>
+                      {msg.evidenceIds && msg.evidenceIds.length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {msg.evidenceIds.slice(0, 3).map((evId) => (
+                            <button
+                              key={evId}
+                              type="button"
+                              onClick={() => onInspectEvidence([evId])}
+                              className="px-1.5 py-0.5 rounded bg-[#0b2cf2]/10 hover:bg-[#0b2cf2]/20 text-[#0b2cf2] font-mono-num text-[8.5px] font-semibold cursor-pointer"
+                            >
+                              {evId}
+                            </button>
+                          ))}
                         </div>
-                        <div
-                          className={`mt-0.5 text-[10.5px] font-mono-num truncate ${
-                            isSel ? 'text-white/75' : 'text-[#6c7278]'
+                      )}
+                    </div>
+                  ))}
+                </>
+              ) : trucks.length === 0 ? (
+                <div className="p-2.5 rounded-[10px] bg-white/70 border border-white/80 text-[10.5px] text-[#6c7278]">
+                  No registered vehicles in {activeRegionName} yet. Add a fleet unit via Add Hub / Camp or send a live Driver SOS.
+                </div>
+              ) : (
+                trucks.map((tr) => {
+                  const isSel = selectedEntity.kind === 'TRUCK' && selectedEntity.id === tr.id;
+                  return (
+                    <button
+                      key={tr.id}
+                      type="button"
+                      onClick={() => onSelectEntity({ kind: 'TRUCK', id: tr.id })}
+                      className={`w-full text-left p-2 rounded-[10px] border transition-all cursor-pointer ${
+                        isSel
+                          ? 'bg-[#141618] text-white border-[#141618]'
+                          : 'bg-white/70 text-[#141619] border-white/80 hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11.5px] font-semibold">{tr.callsign}</span>
+                        <span
+                          className={`text-[9.5px] font-mono-num ${
+                            isSel
+                              ? 'text-[#dbe846]'
+                              : tr.status === 'BLOCKED'
+                                ? 'text-[#e8554e]'
+                                : tr.status === 'REROUTED'
+                                  ? 'text-[#0b2cf2]'
+                                  : 'text-[#2f8f53]'
                           }`}
                         >
-                          {formatCargoSummary(tr.cargo)}
-                        </div>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
+                          {tr.status} · {tr.etaMinutes}m
+                        </span>
+                      </div>
+                      <div
+                        className={`mt-0.5 text-[10px] font-mono-num truncate ${
+                          isSel ? 'text-white/75' : 'text-[#6c7278]'
+                        }`}
+                      >
+                        {formatCargoSummary(tr.cargo)}
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
 
-              {/* Bottom Frosted Severity Spectrum Dock */}
-              <div className="absolute left-3 right-3 bottom-3 px-3 py-2.5 rounded-[13px] bg-[#222a22]/70 backdrop-blur-md border border-white/25 z-10">
-                <div className="flex items-center justify-between text-[9.5px] font-medium text-white/90 mb-1.5">
-                  <span>Nominal</span>
-                  <span>Elevated</span>
-                  <span>Critical ({threatLevel})</span>
-                </div>
-                <div className="relative w-full h-[4px] rounded-full rm-spectrum-track">
-                  <span
-                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white border-2 border-[#141619] shadow transition-all duration-500"
-                    style={{ left: `${THREAT_PERCENT[threatLevel]}%` }}
-                  />
-                </div>
+            {/* Bottom Frosted Severity Spectrum Dock */}
+            <div className="absolute left-3 right-3 bottom-2 px-2.5 py-1.5 rounded-[11px] bg-[#222a22]/78 backdrop-blur-md border border-white/25 z-10">
+              <div className="flex items-center justify-between text-[9px] font-medium text-white/95 mb-1">
+                <span>Nominal</span>
+                <span>Elevated</span>
+                <span>Critical ({threatLevel})</span>
               </div>
-            </article>
-          </div>
+              <div className="relative w-full h-[3.5px] rounded-full rm-spectrum-track">
+                <span
+                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white border-2 border-[#141619] shadow transition-all duration-500"
+                  style={{ left: `${THREAT_PERCENT[threatLevel]}%` }}
+                />
+              </div>
+            </div>
+          </article>
 
           {/* COLUMNS 2, 3, 4: Standard Frosted Relief Camp / Warehouse Cards */}
           {visibleRightCards.map((card, idx) => {
@@ -679,8 +678,8 @@ export const BottomDock: React.FC<BottomDockProps> = React.memo(
                 key={`${card.kind}-${card.id}`}
                 onClick={() => onSelectEntity({ kind: card.kind, id: card.id })}
                 className={`${
-                  idx === 0 ? 'block' : 'hidden lg:block'
-                } pointer-events-auto relative rounded-t-[20px] rm-glass-card border-b-0 px-3.5 xl:px-4 pt-3.5 h-[var(--dock-card-h)] overflow-hidden cursor-pointer transition-all hover:-translate-y-1 ${
+                  idx === 0 ? 'flex' : 'hidden lg:flex'
+                } pointer-events-auto relative rounded-t-[20px] rm-glass-card border-b-0 px-3.5 xl:px-4 pt-3 pb-3 h-[var(--dock-card-h)] flex-col justify-between overflow-hidden cursor-pointer transition-all hover:-translate-y-1 ${
                   isSelected ? 'ring-2 ring-[#0b2cf2]/55 bg-white/95' : ''
                 }`}
               >
@@ -690,7 +689,7 @@ export const BottomDock: React.FC<BottomDockProps> = React.memo(
                     <div className="text-[9.5px] font-medium text-[#6d7379] truncate">
                       {card.subtitle}
                     </div>
-                    <h3 className="text-[14.5px] font-semibold text-[#1b1e21] tracking-[-0.015em] truncate">
+                    <h3 className="text-[14px] font-semibold text-[#1b1e21] tracking-[-0.015em] truncate">
                       {card.title}
                     </h3>
                   </div>
@@ -703,25 +702,24 @@ export const BottomDock: React.FC<BottomDockProps> = React.memo(
                   </span>
                 </div>
 
-                {/* Centered Big Light Metric + Hairline Stem */}
-                <div className="mt-1 flex flex-col items-center relative z-[4]">
-                  <div className="text-[26px] font-light text-[#202428] leading-none inline-flex items-start font-mono-num">
+                {/* Centered Big Light Metric */}
+                <div className="flex flex-col items-center relative z-[4] my-auto">
+                  <div className="text-[24px] font-light text-[#141619] leading-none inline-flex items-start font-mono-num">
                     {card.metric}
-                    <span className="text-[9.5px] font-medium text-[#6a7077] mt-1 ml-0.5">
+                    <span className="text-[9.5px] font-semibold text-[#5c636a] mt-0.5 ml-1">
                       {card.unit}
                     </span>
                   </div>
-                  <div className="w-[1px] h-[18px] bg-gradient-to-b from-[#2d3238]/35 to-[#2d3238]/10 mt-1" />
                 </div>
 
-                {/* Status Pill & Secondary Stat */}
-                <div className="-mt-2 flex items-center justify-between gap-2 relative z-[5]">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#8f969b]/60 text-[10px] font-medium text-white">
+                {/* Status Pill & Secondary Stat (cleanly anchored at bottom with high contrast) */}
+                <div className="flex items-center justify-between gap-2 relative z-[5] pt-1">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#141619]/80 backdrop-blur-xs text-[10px] font-medium text-white shrink-0">
                     <span className={`w-1.5 h-1.5 rounded-full ${card.statusDot}`} />
                     {card.statusLabel}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#2e3338] truncate">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#dbe846] shrink-0" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/80 backdrop-blur-xs text-[10px] font-semibold text-[#141619] truncate">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#2f8f53] shrink-0" />
                     <span className="truncate">{card.secondaryStat}</span>
                   </span>
                 </div>

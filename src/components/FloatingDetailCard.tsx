@@ -254,7 +254,7 @@ export const FloatingDetailCard: React.FC<FloatingDetailCardProps> = React.memo(
       >
         <aside
           onClick={(e) => e.stopPropagation()}
-          className="relative w-[min(92vw,314px)] lg:fixed lg:right-4 xl:right-[4%] lg:top-[108px] lg:w-[292px] lg:z-25 pointer-events-auto"
+          className="relative w-[min(92vw,314px)] lg:fixed lg:right-4 xl:right-[3%] lg:top-[96px] lg:w-[292px] lg:z-25 pointer-events-auto"
           aria-label="Active Dispatch and Telemetry Card"
         >
           {/* Floating White Close Circle */}

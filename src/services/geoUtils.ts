@@ -189,3 +189,89 @@ export function interpolateAlongPolyline(
 
   return points[points.length - 1];
 }
+
+export function bearingToCompassDirection(
+  bearingDegrees: number,
+): 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW' {
+  const normalized = ((bearingDegrees % 360) + 360) % 360;
+  const dirs: ('N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW')[] = [
+    'N',
+    'NE',
+    'E',
+    'SE',
+    'S',
+    'SW',
+    'W',
+    'NW',
+  ];
+  const idx = Math.round(normalized / 45) % 8;
+  return dirs[idx];
+}
+
+export function computeInitialBearingDegrees(from: LatLngTuple, to: LatLngTuple): number {
+  const lat1 = (from[0] * Math.PI) / 180;
+  const lat2 = (to[0] * Math.PI) / 180;
+  const dLng = ((to[1] - from[1]) * Math.PI) / 180;
+  const y = Math.sin(dLng) * Math.cos(lat2);
+  const x =
+    Math.cos(lat1) * Math.sin(lat2) -
+    Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  const brng = (Math.atan2(y, x) * 180) / Math.PI;
+  return Math.round((brng + 360) % 360);
+}
+
+export function buildGeometricFallbackSteps(waypoints: LatLngTuple[]) {
+  if (waypoints.length < 2) return [];
+  const steps: {
+    stepNumber: number;
+    instruction: string;
+    roadName: string;
+    maneuverType: string;
+    maneuverModifier?: string;
+    distanceKm: number;
+    cumulativeDistanceKm: number;
+    durationMinutes: number;
+    coords: LatLngTuple;
+    bearingDegrees: number;
+    compassDirection: 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
+  }[] = [];
+  let cumulativeKm = 0;
+
+  for (let i = 0; i < waypoints.length; i += 1) {
+    const current = waypoints[i];
+    const next = waypoints[Math.min(waypoints.length - 1, i + 1)];
+    const legKm =
+      i < waypoints.length - 1
+        ? Math.round(haversineDistanceKm(current, next) * 100) / 100
+        : 0;
+    cumulativeKm = Math.round((cumulativeKm + legKm) * 100) / 100;
+    const bearing = i < waypoints.length - 1 ? computeInitialBearingDegrees(current, next) : 0;
+    const compass = bearingToCompassDirection(bearing);
+    const isFirst = i === 0;
+    const isLast = i === waypoints.length - 1;
+
+    steps.push({
+      stepNumber: i + 1,
+      instruction: isFirst
+        ? `Depart origin staging point heading ${compass}`
+        : isLast
+          ? 'Arrive at destination safe relief camp'
+          : `Pass hazard-avoidance waypoint #${i} heading ${compass}`,
+      roadName: isFirst
+        ? 'Origin Staging Point'
+        : isLast
+          ? 'Safe Relief Camp Staging Bay'
+          : `Geometric Bypass Corridor WP-${i}`,
+      maneuverType: isFirst ? 'depart' : isLast ? 'arrive' : 'waypoint',
+      distanceKm: legKm,
+      cumulativeDistanceKm: cumulativeKm,
+      durationMinutes: Math.max(1, Math.round((legKm / 34) * 60 * 10) / 10),
+      coords: [Number(current[0].toFixed(6)), Number(current[1].toFixed(6))],
+      bearingDegrees: bearing,
+      compassDirection: compass,
+    });
+  }
+
+  return steps;
+}
+

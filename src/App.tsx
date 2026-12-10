@@ -43,6 +43,12 @@ const OrdersTable = lazy(() =>
 const RegisterAssetModal = lazy(() =>
   import('./components/RegisterAssetModal.tsx').then((m) => ({ default: m.RegisterAssetModal })),
 );
+const EvacuationWaypointsModal = lazy(() =>
+  import('./components/EvacuationWaypointsModal.tsx').then((m) => ({
+    default: m.EvacuationWaypointsModal,
+  })),
+);
+import { GlobalDisasterTrackerDock } from './components/GlobalDisasterTrackerDock.tsx';
 import { createInitialSimulationState } from './data/initialState.ts';
 import { useFirebaseAuth } from './hooks/useFirebaseAuth.ts';
 import { useFirestoreSync } from './hooks/useFirestoreSync.ts';
@@ -84,10 +90,17 @@ import {
   type WorldStateResponse,
 } from './services/apiClient.ts';
 import {
+  createVolunteerCampApi,
   fetchGdacsAlertsForRegion,
+  fetchGlobalDisastersGeoJson,
+  fetchGlobalSheltersGeoJson,
   fetchLiveWeatherForRegion,
   fetchOsrmSafeRoute,
   fetchOverpassFacilities,
+  fetchVolunteerCamps,
+  findNearestSafeCamp,
+  upvoteVolunteerCampApi,
+  type SafeCampCandidate,
 } from './services/liveProviders.ts';
 import {
   buildLiveRegionDataSources,
@@ -132,6 +145,9 @@ import type {
 } from './types/domain.ts';
 import {
   PRESET_REGIONS,
+  type CampAvailableSupplies,
+  type CampCapacityStatus,
+  type DisasterCategory,
   type DiscoveredFacility,
   type FieldIncidentRecord,
   type OperationalMode,
@@ -231,10 +247,32 @@ function ReliefMeshShell() {
 
   const [driverPreviewOpen, setDriverPreviewOpen] = useState(false);
   const [opsHubOpen, setOpsHubOpen] = useState(false);
-  const [opsHubTab, setOpsHubTab] = useState<OpsHubTab>('fairshare');
+  const [opsHubTab, setOpsHubTab] = useState<OpsHubTab>('frontier');
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [evidenceHighlightIds, setEvidenceHighlightIds] = useState<string[] | undefined>(undefined);
   const [deliveryProofOrderId, setDeliveryProofOrderId] = useState<string | null>(null);
+  const [evacuationWaypointsOpen, setEvacuationWaypointsOpen] = useState(false);
+
+  // Global Natural Disaster & Safe Camp Mesh State
+  const [enabledDisasterCategories, setEnabledDisasterCategories] = useState<
+    Record<DisasterCategory, boolean>
+  >({
+    earthquake: true,
+    wildfire: true,
+    storm: true,
+    flood: true,
+    volcano: true,
+    tsunami: true,
+    drought: true,
+    other: true,
+  });
+  const [showOsmShelters, setShowOsmShelters] = useState(true);
+  const [showOsmHospitals, setShowOsmHospitals] = useState(true);
+  const [showVolunteerCamps, setShowVolunteerCamps] = useState(true);
+  const [shelterScanCenter, setShelterScanCenter] = useState<LatLngTuple | null>(null);
+  const [isRoutingSafeCamp, setIsRoutingSafeCamp] = useState(false);
+  const [safeCampTarget, setSafeCampTarget] = useState<SafeCampCandidate | null>(null);
+  const [safeCampNotice, setSafeCampNotice] = useState<string | null>(null);
 
   // Offline PWA Queue & Sync State
   const [simulateOffline, setSimulateOffline] = useState(false);
@@ -321,6 +359,45 @@ function ReliefMeshShell() {
     refetchInterval: 10 * 60_000,
     refetchOnWindowFocus: false,
     enabled: !isDemo,
+  });
+
+  // 6. Worldwide 5-Feed Real-Time Disaster GeoJSON (3-minute silent polling, zero rate limit, offline cached)
+  const { data: globalDisastersGeoJson } = useQuery({
+    queryKey: ['globalDisastersGeoJson'],
+    queryFn: fetchGlobalDisastersGeoJson,
+    staleTime: 3 * 60_000,
+    refetchInterval: 3 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+
+  // 7. Global OpenStreetMap Overpass Shelters, Refugee Sites & Emergency Hospitals (24-hour backend grid cache)
+  const activeShelterQueryCenter: LatLngTuple = useMemo(
+    () => shelterScanCenter ?? [activeRegion.latitude, activeRegion.longitude],
+    [shelterScanCenter, activeRegion.latitude, activeRegion.longitude],
+  );
+  const { data: globalSheltersGeoJson } = useQuery({
+    queryKey: [
+      'globalSheltersGeoJson',
+      activeShelterQueryCenter[0].toFixed(2),
+      activeShelterQueryCenter[1].toFixed(2),
+    ],
+    queryFn: () =>
+      fetchGlobalSheltersGeoJson(
+        activeShelterQueryCenter[0],
+        activeShelterQueryCenter[1],
+        15_000,
+      ),
+    staleTime: 30 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+
+  // 8. Global Crowdsourced / Volunteer Live Relief Camps (/api/camps)
+  const { data: volunteerCampsData } = useQuery({
+    queryKey: ['volunteerCampsGlobal'],
+    queryFn: fetchVolunteerCamps,
+    staleTime: 60_000,
+    refetchInterval: 2 * 60_000,
+    refetchOnWindowFocus: false,
   });
 
   // Merge Overpass discoveries with operator-verified Firestore facility records
@@ -1245,6 +1322,159 @@ function ReliefMeshShell() {
     setEvidenceOpen(true);
   }, []);
 
+  const handleToggleDisasterCategory = useCallback((category: DisasterCategory) => {
+    setEnabledDisasterCategories((prev) => ({
+      ...prev,
+      [category]: !prev[category],
+    }));
+  }, []);
+
+  const handleCreateVolunteerCamp = useCallback(
+    async (payload: {
+      name: string;
+      country: string;
+      region: string;
+      coordinates: LatLngTuple;
+      capacityStatus: CampCapacityStatus;
+      supplies: CampAvailableSupplies;
+      reportedBy: string;
+      contactOrNote?: string;
+    }) => {
+      await createVolunteerCampApi(payload);
+      await queryClient.invalidateQueries({ queryKey: ['volunteerCampsGlobal'] });
+      mapHandleRef.current?.flyToCoords(payload.coordinates, 13);
+    },
+    [queryClient],
+  );
+
+  const handleUpvoteVolunteerCamp = useCallback(
+    async (campId: string) => {
+      try {
+        await upvoteVolunteerCampApi(campId);
+        await queryClient.invalidateQueries({ queryKey: ['volunteerCampsGlobal'] });
+      } catch (err) {
+        setBannerError(err instanceof Error ? err.message : 'Failed to upvote volunteer camp.');
+      }
+    },
+    [queryClient],
+  );
+
+  const handleRouteToSafeCoords = useCallback(
+    async (targetCoords: LatLngTuple, targetName: string) => {
+      setIsRoutingSafeCamp(true);
+      setSafeCampNotice(null);
+      try {
+        const originCoords: LatLngTuple =
+          liveGps.fix.source === 'DEVICE_GPS' || liveGps.fix.source === 'MANUAL_PIN'
+            ? [liveGps.fix.latitude, liveGps.fix.longitude]
+            : activeWarehouses[0]?.coords ?? [activeRegion.latitude, activeRegion.longitude];
+
+        const activeHazardPayload = activeHazards
+          .filter((h) => h.active)
+          .map((h) => ({
+            id: h.id,
+            center: h.center,
+            radiusMeters: 900,
+            polygon: h.polygon,
+          }));
+
+        const route = await fetchOsrmSafeRoute({
+          origin: originCoords,
+          destination: targetCoords,
+          hazards: activeHazardPayload,
+        });
+
+        setLiveOsrmRoute(route);
+        setSafeCampTarget({
+          id: `TARGET-${Date.now()}`,
+          name: targetName,
+          categoryLabel: 'SAFE EVACUATION DESTINATION',
+          sourceLabel: 'OSM_SHELTER',
+          coords: targetCoords,
+          distanceKm: route.distanceKm,
+        });
+        if (route.waypoints.length >= 2) {
+          mapHandleRef.current?.flyToCoords(
+            route.waypoints[Math.floor(route.waypoints.length / 2)],
+            13,
+          );
+        }
+      } catch (err) {
+        setBannerError(err instanceof Error ? err.message : 'Failed to compute OSRM evacuation route.');
+      } finally {
+        setIsRoutingSafeCamp(false);
+      }
+    },
+    [liveGps.fix, activeWarehouses, activeRegion, activeHazards],
+  );
+
+  const handleFindNearestSafeCamp = useCallback(async () => {
+    setIsRoutingSafeCamp(true);
+    setSafeCampNotice(null);
+    try {
+      const originCoords: LatLngTuple =
+        liveGps.fix.source === 'DEVICE_GPS' || liveGps.fix.source === 'MANUAL_PIN'
+          ? [liveGps.fix.latitude, liveGps.fix.longitude]
+          : [activeRegion.latitude, activeRegion.longitude];
+
+      const solverResult = findNearestSafeCamp({
+        origin: originCoords,
+        shelters: globalSheltersGeoJson?.features ?? [],
+        volunteerCamps: volunteerCampsData?.camps ?? [],
+        regionalCamps: activeCamps,
+        disasters: globalDisastersGeoJson?.features ?? [],
+        hazards: activeHazards,
+      });
+
+      if (!solverResult.nearestSafe) {
+        setSafeCampTarget(null);
+        setSafeCampNotice(
+          `No verified safe shelter found outside danger polygons (${solverResult.excludedUnsafeCount} excluded). Pan or pin a volunteer camp.`,
+        );
+        return;
+      }
+
+      const activeHazardPayload = activeHazards
+        .filter((h) => h.active)
+        .map((h) => ({
+          id: h.id,
+          center: h.center,
+          radiusMeters: 900,
+          polygon: h.polygon,
+        }));
+
+      const route = await fetchOsrmSafeRoute({
+        origin: originCoords,
+        destination: solverResult.nearestSafe.coords,
+        hazards: activeHazardPayload,
+      });
+
+      setLiveOsrmRoute(route);
+      setSafeCampTarget({
+        ...solverResult.nearestSafe,
+        distanceKm: route.distanceKm || solverResult.nearestSafe.distanceKm,
+      });
+      if (route.waypoints.length >= 2) {
+        mapHandleRef.current?.flyToCoords(
+          route.waypoints[Math.floor(route.waypoints.length / 2)],
+          13,
+        );
+      }
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : 'Failed to route to nearest safe camp.');
+    } finally {
+      setIsRoutingSafeCamp(false);
+    }
+  }, [
+    liveGps.fix,
+    activeRegion,
+    globalSheltersGeoJson?.features,
+    volunteerCampsData?.camps,
+    activeCamps,
+    globalDisastersGeoJson?.features,
+    activeHazards,
+  ]);
+
   const deliveryProofOrder: ReliefOrder | null = useMemo(
     () => activeOrders.find((o) => o.id === deliveryProofOrderId) ?? null,
     [activeOrders, deliveryProofOrderId],
@@ -1306,11 +1536,24 @@ function ReliefMeshShell() {
         discoveredFacilities={mergedFacilities}
         liveIncidents={isDemo ? [] : firestoreData.incidents}
         liveAlerts={isDemo ? [] : gdacsData?.regionalAlerts}
-        liveOsrmRoute={isDemo ? null : liveOsrmRoute}
+        liveOsrmRoute={liveOsrmRoute}
         liveGpsFix={liveGps.fix}
+        globalDisasters={globalDisastersGeoJson?.features ?? []}
+        enabledDisasterCategories={enabledDisasterCategories}
+        globalShelters={globalSheltersGeoJson?.features ?? []}
+        showOsmShelters={showOsmShelters}
+        showOsmHospitals={showOsmHospitals}
+        volunteerCamps={volunteerCampsData?.camps ?? []}
+        showVolunteerCamps={showVolunteerCamps}
         onSelectEntity={handleSelectEntity}
         onSelectFacility={(fac) => setSelectedFacility(fac)}
         onSelectIncident={() => setIncidentsDrawerOpen(true)}
+        onRouteToSafeCoords={(coords, name) => void handleRouteToSafeCoords(coords, name)}
+        onUpvoteVolunteerCamp={(campId) => void handleUpvoteVolunteerCamp(campId)}
+        onInspectDisasterArea={(coords) => {
+          setShelterScanCenter(coords);
+          mapHandleRef.current?.flyToCoords(coords, 11);
+        }}
         onTruckDelivered={handleTruckDelivered}
       />
 
@@ -1393,6 +1636,10 @@ function ReliefMeshShell() {
             onSubmitLiveDriverSos={handleSubmitLiveDriverSos}
             onSendLiveVehicleGps={async (p) => {
               await updateTruckGpsInFirestore(p);
+            }}
+            onOpenEvacuationWaypoints={() => {
+              setDriverPreviewOpen(false);
+              setEvacuationWaypointsOpen(true);
             }}
           />
         )}
@@ -1668,6 +1915,42 @@ function ReliefMeshShell() {
             }}
           />
         )}
+
+        {evacuationWaypointsOpen && (
+          <EvacuationWaypointsModal
+            open={evacuationWaypointsOpen}
+            onClose={() => setEvacuationWaypointsOpen(false)}
+            routeResult={liveOsrmRoute}
+            originLabel={
+              liveGps.fix.source === 'DEVICE_GPS' || liveGps.fix.source === 'MANUAL_PIN'
+                ? liveGps.fix.placeName
+                : activeWarehouses[0]?.name ?? `${activeRegion.name} Staging Point`
+            }
+            originCoords={
+              liveGps.fix.source === 'DEVICE_GPS' || liveGps.fix.source === 'MANUAL_PIN'
+                ? [liveGps.fix.latitude, liveGps.fix.longitude]
+                : activeWarehouses[0]?.coords ?? [activeRegion.latitude, activeRegion.longitude]
+            }
+            destinationLabel={
+              safeCampTarget?.name ??
+              activePendingProposal?.destinationCampName ??
+              activeCamps[0]?.name ??
+              `${activeRegion.name} Safe Relief Camp`
+            }
+            destinationCoords={
+              safeCampTarget?.coords ??
+              activeCamps[0]?.coords ?? [
+                activeRegion.latitude + 0.018,
+                activeRegion.longitude + 0.018,
+              ]
+            }
+            vehicleCallsign={
+              activePendingProposal?.truckCallsign ??
+              activeTrucks[0]?.callsign ??
+              'FIELD-EVAC-01'
+            }
+          />
+        )}
       </Suspense>
 
       {/* Error Toast */}
@@ -1695,13 +1978,42 @@ function ReliefMeshShell() {
               path="/"
               element={
                 <>
-                  <WeatherOverlayWidget
-                    weather={liveWeather}
-                    hazards={activeHazards}
-                    threatLevel={activeKpis.threatLevel}
-                    operationalMode={operationalMode}
-                    regionName={activeRegion.name}
-                  />
+                  <div className="fixed left-3 sm:left-4 top-[140px] md:top-[98px] z-23 flex flex-col items-start gap-2 pointer-events-none">
+                    {isDemo && (
+                      <WeatherOverlayWidget
+                        weather={liveWeather}
+                        hazards={activeHazards}
+                        threatLevel={activeKpis.threatLevel}
+                        operationalMode={operationalMode}
+                        regionName={activeRegion.name}
+                      />
+                    )}
+
+                    <GlobalDisasterTrackerDock
+                      disasters={globalDisastersGeoJson?.features ?? []}
+                      shelters={globalSheltersGeoJson?.features ?? []}
+                      volunteerCamps={volunteerCampsData?.camps ?? []}
+                      enabledCategories={enabledDisasterCategories}
+                      onToggleCategory={handleToggleDisasterCategory}
+                      showOsmShelters={showOsmShelters}
+                      onToggleOsmShelters={() => setShowOsmShelters((p) => !p)}
+                      showOsmHospitals={showOsmHospitals}
+                      onToggleOsmHospitals={() => setShowOsmHospitals((p) => !p)}
+                      showVolunteerCamps={showVolunteerCamps}
+                      onToggleVolunteerCamps={() => setShowVolunteerCamps((p) => !p)}
+                      onFindNearestSafeCamp={() => void handleFindNearestSafeCamp()}
+                      isRoutingSafeCamp={isRoutingSafeCamp}
+                      safeCampTarget={safeCampTarget}
+                      safeCampRoute={liveOsrmRoute}
+                      safeCampNotice={safeCampNotice}
+                      onOpenEvacuationWaypoints={() => setEvacuationWaypointsOpen(true)}
+                      onCreateVolunteerCamp={handleCreateVolunteerCamp}
+                      activeCenterCoords={[activeRegion.latitude, activeRegion.longitude]}
+                      activeRegionName={activeRegion.name}
+                      activeCountryName={activeRegion.country}
+                      lastPolledAt={globalDisastersGeoJson?.meta.generatedAt}
+                    />
+                  </div>
 
                   <FloatingDetailCard
                     visible={detailCardOpen || Boolean(activePendingProposal)}

@@ -18,8 +18,8 @@
   --accent-red: #e8554e;
   --accent-amber: #e6b835;
   --accent-green: #42b862;
-  --dock-card-h: clamp(154px, 20.5vh, 212px);
-  --dock-left-h: clamp(208px, 31vh, 326px);
+  --dock-card-h: 178px;
+  --dock-left-h: 178px;
   --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
@@ -281,6 +281,15 @@
 
 .leaflet-tooltip-top.rm-rich-tooltip::before {
   border-top-color: rgba(242, 245, 249, 0.94) !important;
+}
+.leaflet-tooltip-bottom.rm-rich-tooltip::before {
+  border-bottom-color: rgba(242, 245, 249, 0.94) !important;
+}
+.leaflet-tooltip-left.rm-rich-tooltip::before {
+  border-left-color: rgba(242, 245, 249, 0.94) !important;
+}
+.leaflet-tooltip-right.rm-rich-tooltip::before {
+  border-right-color: rgba(242, 245, 249, 0.94) !important;
 }
 
 .no-scrollbar::-webkit-scrollbar {

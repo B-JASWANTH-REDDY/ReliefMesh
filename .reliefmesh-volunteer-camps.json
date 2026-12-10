@@ -1,0 +1,24 @@
+[
+  {
+    "id": "VCAMP-MXHPO8VU-804",
+    "name": "High Ground Community Evacuation Camp",
+    "country": "Japan",
+    "region": "Tokyo - Shinjuku",
+    "coordinates": [
+      35.6895,
+      139.6917
+    ],
+    "capacityStatus": "open",
+    "supplies": {
+      "water": true,
+      "food": true,
+      "medical": true,
+      "power": false
+    },
+    "reportedBy": "Shinjuku Civil Defense Volunteer",
+    "contactOrNote": "Intake Gate A open 24/7",
+    "timestamp": "2026-12-10T15:27:53.850Z",
+    "upvotes": 3,
+    "verifiedByCommunity": true
+  }
+]

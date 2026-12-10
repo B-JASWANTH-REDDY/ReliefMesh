@@ -48,7 +48,7 @@ export const MapControlsDock: React.FC<MapControlsDockProps> = React.memo(
     return (
       <>
         <div
-          className="inline-flex flex-col lg:flex-row items-center gap-1.5 px-1.5 py-2 lg:px-2 lg:py-1.5 rounded-full rm-glass-pill fixed right-2.5 top-[50%] -translate-y-1/2 lg:right-auto lg:top-auto lg:translate-y-0 lg:left-1/2 lg:-translate-x-1/2 lg:bottom-[calc(var(--dock-card-h)+14px)] z-24 pointer-events-auto"
+          className="inline-flex flex-col md:flex-row items-center gap-1.5 px-1.5 py-2 md:px-2 md:py-1.5 rounded-full rm-glass-pill fixed right-2.5 top-[50%] -translate-y-1/2 md:right-auto md:top-auto md:translate-y-0 md:left-1/2 md:-translate-x-1/2 md:bottom-[calc(var(--dock-card-h)+12px)] z-24 pointer-events-auto"
           role="toolbar"
           aria-label="OpenStreetMap Controls"
         >

@@ -18,6 +18,18 @@ import { evaluateFairShareAllocation } from '../src/services/fairShareEngine.ts'
 import { runWhatIfScenario } from '../src/services/scenarioSimulationEngine.ts';
 import { computeImpactIntelligence } from '../src/services/impactMetrics.ts';
 import {
+  buildDtnMuleBundlePacket,
+  buildHl7FhirHospitalCapacityBundle,
+  buildOasisEdxlDistributionEnvelopeXml,
+  computeCampStockoutForecasts,
+  computeColdChainTelemetry,
+  fetchLiveAirspaceDeconfliction,
+  fetchLiveElevationWindAndPlumeSafety,
+  FRONTIER_CAPABILITY_LAYERS,
+  generateTamperProofAidHandshake,
+  verifyTamperProofAidHandshake,
+} from '../src/services/frontierResilienceEngine.ts';
+import {
   checkRateLimit,
   createResourceOfferInStore,
   getWorldState,
@@ -207,6 +219,53 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
+  // GET /api/v1/frontier/telemetry
+  if (pathname === 'frontier/telemetry' && method === 'GET') {
+    const parsedUrl = new URL(rawUrl, 'http://localhost');
+    const state = getWorldState();
+    const defaultCenter = state.camps[0]?.coords ?? [17.385, 78.4867];
+    const latRaw = Number(parsedUrl.searchParams.get('lat'));
+    const lngRaw = Number(parsedUrl.searchParams.get('lng'));
+    const lat = Number.isFinite(latRaw) && latRaw >= -90 && latRaw <= 90 ? latRaw : defaultCenter[0];
+    const lng = Number.isFinite(lngRaw) && lngRaw >= -180 && lngRaw <= 180 ? lngRaw : defaultCenter[1];
+    const regionName = (parsedUrl.searchParams.get('region') || 'Active Operations Theater').slice(0, 80);
+
+    const [elevationWindSafety, airspaceDeconfliction] = await Promise.all([
+      fetchLiveElevationWindAndPlumeSafety(lat, lng),
+      fetchLiveAirspaceDeconfliction(lat, lng),
+    ]);
+
+    sendJson(res, 200, {
+      layers: FRONTIER_CAPABILITY_LAYERS,
+      elevationWindSafety,
+      airspaceDeconfliction,
+      campStockoutForecasts: computeCampStockoutForecasts(state),
+      coldChainTelemetry: computeColdChainTelemetry(state),
+      dtnMuleBundle: buildDtnMuleBundlePacket(state, regionName),
+      generatedAt: new Date().toISOString(),
+    });
+    return;
+  }
+
+  // GET /api/v1/frontier/fhir-bundle
+  if (pathname === 'frontier/fhir-bundle' && method === 'GET') {
+    const parsedUrl = new URL(rawUrl, 'http://localhost');
+    const regionName = (parsedUrl.searchParams.get('region') || 'Active Operations Theater').slice(0, 80);
+    sendJson(res, 200, buildHl7FhirHospitalCapacityBundle(getWorldState(), regionName));
+    return;
+  }
+
+  // GET /api/v1/frontier/edxl-envelope
+  if (pathname === 'frontier/edxl-envelope' && method === 'GET') {
+    const parsedUrl = new URL(rawUrl, 'http://localhost');
+    const regionName = (parsedUrl.searchParams.get('region') || 'Active Operations Theater').slice(0, 80);
+    const xml = buildOasisEdxlDistributionEnvelopeXml(getWorldState(), regionName);
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.end(xml);
+    return;
+  }
+
   if (method !== 'POST') {
     sendJson(res, 405, { error: `Unsupported method ${method} for /api/v1/${pathname}` });
     return;
@@ -376,6 +435,52 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
     const saved = recordOperatorFeedbackInStore(parsed.data);
     sendJson(res, 201, saved);
+    return;
+  }
+
+  // POST /api/v1/frontier/verify-handshake
+  if (pathname === 'frontier/verify-handshake') {
+    const HandshakeSchema = z.object({
+      mode: z.enum(['GENERATE', 'VERIFY']).default('GENERATE'),
+      orderId: z.string().min(2).max(60),
+      campId: z.string().min(2).max(60),
+      campName: z.string().min(2).max(120),
+      cargoSummary: z.string().min(2).max(200),
+      issuedAt: z.string().optional(),
+      nonceHex: z.string().optional(),
+      sha256DigestHex: z.string().optional(),
+      handshakeId: z.string().optional(),
+    });
+    const parsed = HandshakeSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      sendJson(res, 400, { error: 'Invalid WebCrypto QR handshake payload.', details: parsed.error.flatten() });
+      return;
+    }
+    if (parsed.data.mode === 'VERIFY' && parsed.data.sha256DigestHex && parsed.data.issuedAt && parsed.data.nonceHex) {
+      const check = await verifyTamperProofAidHandshake({
+        handshakeId: parsed.data.handshakeId ?? 'HSHK-CHECK',
+        orderId: parsed.data.orderId,
+        campId: parsed.data.campId,
+        campName: parsed.data.campName,
+        cargoSummary: parsed.data.cargoSummary,
+        issuedAt: parsed.data.issuedAt,
+        nonceHex: parsed.data.nonceHex,
+        sha256DigestHex: parsed.data.sha256DigestHex,
+      });
+      sendJson(res, 200, check);
+      return;
+    }
+    const generated = await generateTamperProofAidHandshake(parsed.data);
+    sendJson(res, 200, generated);
+    return;
+  }
+
+  // POST /api/v1/frontier/dtn-bundle
+  if (pathname === 'frontier/dtn-bundle') {
+    const bodyObj = (rawBody ?? {}) as Record<string, unknown>;
+    const regionName = String(bodyObj.regionName ?? 'Active Operations Theater').slice(0, 80);
+    const bundle = buildDtnMuleBundlePacket(getWorldState(), regionName);
+    sendJson(res, 200, { bundle });
     return;
   }
 

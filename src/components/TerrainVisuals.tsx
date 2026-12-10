@@ -298,7 +298,7 @@ export const CardReliefPeak: React.FC<{ variant: 'emerald' | 'snow' | 'granite' 
     return (
       <canvas
         ref={canvasRef}
-        className="absolute left-1/2 bottom-0 -translate-x-1/2 w-[220px] h-[92px] pointer-events-none z-[1] opacity-95"
+        className="absolute left-1/2 bottom-0 -translate-x-1/2 w-[210px] h-[62px] pointer-events-none z-[1] opacity-40"
         aria-hidden="true"
       />
     );

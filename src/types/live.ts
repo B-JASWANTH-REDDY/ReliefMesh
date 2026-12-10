@@ -271,10 +271,25 @@ export interface LiveDisasterAlert {
   verificationStatus: 'VERIFIED' | 'CORROBORATED' | 'UNVERIFIED' | 'EXPIRED' | 'REJECTED';
 }
 
+export interface OsrmTurnStep {
+  stepNumber: number;
+  instruction: string;
+  roadName: string;
+  maneuverType: string;
+  maneuverModifier?: string;
+  distanceKm: number;
+  cumulativeDistanceKm: number;
+  durationMinutes: number;
+  coords: LatLngTuple;
+  bearingDegrees: number;
+  compassDirection: 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
+}
+
 export interface OsrmRouteResult {
   status: 'OSRM_LIVE' | 'GEOMETRIC_FALLBACK' | 'NO_SAFE_ROUTE';
   provider: 'OSRM_PUBLIC' | 'GEOMETRIC_FALLBACK';
   waypoints: LatLngTuple[];
+  steps?: OsrmTurnStep[];
   distanceKm: number;
   etaMinutes: number;
   roadSummary: string;
@@ -282,6 +297,138 @@ export interface OsrmRouteResult {
   detourApplied: boolean;
   fetchedAt: string;
   notice?: string;
+}
+
+export type DisasterCategory =
+  | 'earthquake'
+  | 'wildfire'
+  | 'storm'
+  | 'flood'
+  | 'volcano'
+  | 'tsunami'
+  | 'drought'
+  | 'other';
+
+export type DisasterSeverity = 'low' | 'moderate' | 'high' | 'critical';
+
+export type DisasterSourceName =
+  | 'USGS'
+  | 'NASA EONET'
+  | 'GDACS'
+  | 'WMO SWIC'
+  | 'UN OCHA ReliefWeb';
+
+export type DisasterGeoJsonGeometry =
+  | { type: 'Point'; coordinates: [number, number] }
+  | { type: 'Polygon'; coordinates: [number, number][][] }
+  | { type: 'MultiPolygon'; coordinates: [number, number][][][] };
+
+export interface GlobalDisasterProperties {
+  id: string;
+  title: string;
+  country: string;
+  category: DisasterCategory;
+  severity: DisasterSeverity;
+  timestamp: string;
+  source: DisasterSourceName;
+  url: string;
+  description?: string;
+  magnitudeOrLevel?: string;
+  affectedRadiusKm?: number;
+}
+
+export interface GlobalDisasterFeature {
+  type: 'Feature';
+  id: string;
+  geometry: DisasterGeoJsonGeometry;
+  properties: GlobalDisasterProperties;
+}
+
+export interface GlobalDisasterFeatureCollection {
+  type: 'FeatureCollection';
+  features: GlobalDisasterFeature[];
+  meta: {
+    cached: boolean;
+    ttlSeconds: number;
+    generatedAt: string;
+    expiresAt: string;
+    totalFeatures: number;
+    sources: {
+      USGS: 'LIVE' | 'CACHED_FALLBACK' | 'UNAVAILABLE';
+      'NASA EONET': 'LIVE' | 'CACHED_FALLBACK' | 'UNAVAILABLE';
+      GDACS: 'LIVE' | 'CACHED_FALLBACK' | 'UNAVAILABLE';
+      'WMO SWIC': 'LIVE' | 'CACHED_FALLBACK' | 'UNAVAILABLE';
+      'UN OCHA ReliefWeb': 'LIVE' | 'CACHED_FALLBACK' | 'UNAVAILABLE';
+    };
+  };
+}
+
+export type GlobalShelterCategory =
+  | 'social_facility_shelter'
+  | 'disaster_help_point'
+  | 'assembly_point'
+  | 'refugee_site'
+  | 'hospital'
+  | 'community_centre';
+
+export interface GlobalShelterProperties {
+  id: string;
+  osmId: string;
+  name: string;
+  category: GlobalShelterCategory;
+  address: string;
+  country?: string;
+  source: 'OPENSTREETMAP_OVERPASS' | 'OPENSTREETMAP_NOMINATIM';
+  capacityStatus: 'open' | 'unknown';
+  timestamp: string;
+  osmUrl: string;
+}
+
+export interface GlobalShelterFeature {
+  type: 'Feature';
+  id: string;
+  geometry: {
+    type: 'Point';
+    coordinates: [number, number]; // [lng, lat]
+  };
+  properties: GlobalShelterProperties;
+}
+
+export interface GlobalShelterFeatureCollection {
+  type: 'FeatureCollection';
+  features: GlobalShelterFeature[];
+  meta: {
+    cached: boolean;
+    ttlSeconds: number;
+    gridKey: string;
+    provider: 'OPENSTREETMAP_OVERPASS' | 'OPENSTREETMAP_NOMINATIM' | 'UNAVAILABLE';
+    fetchedAt: string;
+    totalFeatures: number;
+  };
+}
+
+export type CampCapacityStatus = 'open' | 'full' | 'urgent_needs';
+
+export interface CampAvailableSupplies {
+  water: boolean;
+  food: boolean;
+  medical: boolean;
+  power: boolean;
+}
+
+export interface CrowdsourcedReliefCamp {
+  id: string;
+  name: string;
+  country: string;
+  region: string;
+  coordinates: LatLngTuple; // [lat, lng]
+  capacityStatus: CampCapacityStatus;
+  supplies: CampAvailableSupplies;
+  upvotes: number;
+  verifiedByCommunity: boolean;
+  reportedBy: string;
+  contactOrNote?: string;
+  timestamp: string;
 }
 
 export type IncidentTypeLive =

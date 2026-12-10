@@ -18,11 +18,16 @@ import {
 } from '../types/domain.ts';
 import type { LiveGpsFix } from '../hooks/useLiveGps.ts';
 import type {
+  CrowdsourcedReliefCamp,
+  DisasterCategory,
   DiscoveredFacility,
   FieldIncidentRecord,
+  GlobalDisasterFeature,
+  GlobalShelterFeature,
   LiveDisasterAlert,
   OsrmRouteResult,
 } from '../types/live.ts';
+import { sanitizeExternalUrl } from '../lib/security.ts';
 
 export type MapTileStyle = 'OSM' | 'TOPO';
 
@@ -61,9 +66,19 @@ interface CommandMapProps {
   liveAlerts?: LiveDisasterAlert[];
   liveOsrmRoute?: OsrmRouteResult | null;
   liveGpsFix?: LiveGpsFix | null;
+  globalDisasters?: GlobalDisasterFeature[];
+  enabledDisasterCategories?: Record<DisasterCategory, boolean>;
+  globalShelters?: GlobalShelterFeature[];
+  showOsmShelters?: boolean;
+  showOsmHospitals?: boolean;
+  volunteerCamps?: CrowdsourcedReliefCamp[];
+  showVolunteerCamps?: boolean;
   onSelectEntity: (entity: SelectedMapEntity) => void;
   onSelectFacility?: (facility: DiscoveredFacility) => void;
   onSelectIncident?: (incident: FieldIncidentRecord) => void;
+  onRouteToSafeCoords?: (targetCoords: LatLngTuple, targetName: string) => void;
+  onUpvoteVolunteerCamp?: (campId: string) => void;
+  onInspectDisasterArea?: (coords: LatLngTuple) => void;
   onTruckDelivered: (truckId: string) => void;
 }
 
@@ -669,9 +684,19 @@ export const CommandMap = React.forwardRef<CommandMapHandle, CommandMapProps>(
       liveAlerts,
       liveOsrmRoute,
       liveGpsFix,
+      globalDisasters,
+      enabledDisasterCategories,
+      globalShelters,
+      showOsmShelters = true,
+      showOsmHospitals = true,
+      volunteerCamps,
+      showVolunteerCamps = true,
       onSelectEntity,
       onSelectFacility,
       onSelectIncident,
+      onRouteToSafeCoords,
+      onUpvoteVolunteerCamp,
+      onInspectDisasterArea,
       onTruckDelivered,
     },
     ref,
@@ -804,6 +829,61 @@ export const CommandMap = React.forwardRef<CommandMapHandle, CommandMapProps>(
       truckLayer.clearLayers();
       truckMarkersRef.current.clear();
 
+      const safePopupOptions: L.PopupOptions = {
+        autoPanPaddingTopLeft: L.point(256, 112),
+        autoPanPaddingBottomRight: L.point(304, 216),
+      };
+
+      const attachSmartRichTooltip = (
+        layer: L.Layer,
+        content: HTMLElement,
+        coords: LatLngTuple,
+        pinOffset = 18,
+      ) => {
+        const computePlacement = (): {
+          direction: L.Direction;
+          offset: L.PointExpression;
+        } => {
+          try {
+            const activeMap = mapRef.current;
+            if (!activeMap) {
+              return { direction: 'top', offset: [0, -pinOffset] };
+            }
+            const pt = activeMap.latLngToContainerPoint(coords);
+            const size = activeMap.getSize();
+            if (pt.y < 245) {
+              return { direction: 'bottom', offset: [0, pinOffset] };
+            }
+            if (pt.x < 275) {
+              return { direction: 'right', offset: [pinOffset, 0] };
+            }
+            if (pt.x > size.x - 310) {
+              return { direction: 'left', offset: [-pinOffset, 0] };
+            }
+            return { direction: 'top', offset: [0, -pinOffset] };
+          } catch {
+            return { direction: 'top', offset: [0, -pinOffset] };
+          }
+        };
+
+        const initial = computePlacement();
+        layer.bindTooltip(content, {
+          direction: initial.direction,
+          offset: initial.offset,
+          className: 'rm-rich-tooltip',
+          opacity: 1,
+        });
+
+        layer.on('mouseover', () => {
+          const tt = layer.getTooltip();
+          if (!tt) return;
+          const next = computePlacement();
+          tt.options.direction = next.direction;
+          tt.options.offset = next.offset;
+          tt.update();
+        });
+      };
+
       // 1. Vijayawada Road Corridor Graph
       if (showRoadGraph) {
         for (const seg of roadSegments) {
@@ -851,12 +931,8 @@ export const CommandMap = React.forwardRef<CommandMapHandle, CommandMapProps>(
             footerNote: `Closed: ${hz.affectedCorridor}`,
           });
 
-        poly.bindPopup(buildHazardCard());
-        poly.bindTooltip(buildHazardCard(), {
-          direction: 'top',
-          className: 'rm-rich-tooltip',
-          opacity: 1,
-        });
+        poly.bindPopup(buildHazardCard(), safePopupOptions);
+        attachSmartRichTooltip(poly, buildHazardCard(), hz.center, 14);
         poly.addTo(hazardLayer);
       }
 
@@ -1074,14 +1150,11 @@ export const CommandMap = React.forwardRef<CommandMapHandle, CommandMapProps>(
         const marker = L.marker(wh.coords, {
           icon: createFrostedPinIcon(`W${index + 1}`, ringColor, isSelected, 'warehouse'),
         });
-        marker.on('click', () => onSelectEntity({ kind: 'WAREHOUSE', id: wh.id }));
-        marker.bindPopup(buildWarehouseCard());
-        marker.bindTooltip(buildWarehouseCard(), {
-          direction: 'top',
-          offset: [0, -18],
-          className: 'rm-rich-tooltip',
-          opacity: 1,
+        marker.on('click', () => {
+          marker.closeTooltip();
+          onSelectEntity({ kind: 'WAREHOUSE', id: wh.id });
         });
+        attachSmartRichTooltip(marker, buildWarehouseCard(), wh.coords, 18);
         marker.addTo(facilities);
       });
 
@@ -1166,14 +1239,11 @@ export const CommandMap = React.forwardRef<CommandMapHandle, CommandMapProps>(
         const marker = L.marker(camp.coords, {
           icon: createFrostedPinIcon(`C${index + 1}`, ringColor, isSelected, 'camp'),
         });
-        marker.on('click', () => onSelectEntity({ kind: 'CAMP', id: camp.id }));
-        marker.bindPopup(buildCampCard());
-        marker.bindTooltip(buildCampCard(), {
-          direction: 'top',
-          offset: [0, -18],
-          className: 'rm-rich-tooltip',
-          opacity: 1,
+        marker.on('click', () => {
+          marker.closeTooltip();
+          onSelectEntity({ kind: 'CAMP', id: camp.id });
         });
+        attachSmartRichTooltip(marker, buildCampCard(), camp.coords, 18);
         marker.addTo(facilities);
       });
 
@@ -1230,14 +1300,11 @@ export const CommandMap = React.forwardRef<CommandMapHandle, CommandMapProps>(
           icon: createFrostedPinIcon(tr.id.replace('TRK-', 'T'), ringColor, isSelected, 'truck'),
           zIndexOffset: 350,
         });
-        marker.on('click', () => onSelectEntity({ kind: 'TRUCK', id: tr.id }));
-        marker.bindPopup(buildTruckCard());
-        marker.bindTooltip(buildTruckCard(), {
-          direction: 'top',
-          offset: [0, -18],
-          className: 'rm-rich-tooltip',
-          opacity: 1,
+        marker.on('click', () => {
+          marker.closeTooltip();
+          onSelectEntity({ kind: 'TRUCK', id: tr.id });
         });
+        attachSmartRichTooltip(marker, buildTruckCard(), coords, 18);
         marker.addTo(truckLayer);
         truckMarkersRef.current.set(tr.id, marker);
       }
@@ -1302,12 +1369,11 @@ export const CommandMap = React.forwardRef<CommandMapHandle, CommandMapProps>(
             footerNote: `${fac.address} · Click to verify or activate`,
           });
 
-          marker.bindTooltip(card, {
-            direction: 'top',
-            className: 'rm-rich-tooltip',
-            opacity: 1,
+          attachSmartRichTooltip(marker, card, fac.coords, 14);
+          marker.on('click', () => {
+            marker.closeTooltip();
+            onSelectFacility?.(fac);
           });
-          marker.on('click', () => onSelectFacility?.(fac));
           marker.addTo(facilities);
         }
       }
@@ -1316,7 +1382,8 @@ export const CommandMap = React.forwardRef<CommandMapHandle, CommandMapProps>(
       if (liveIncidents && liveIncidents.length > 0) {
         for (const inc of liveIncidents) {
           if (inc.status === 'RESOLVED' || inc.status === 'CANCELLED') continue;
-          const marker = L.circleMarker([inc.latitude, inc.longitude], {
+          const incCoords: LatLngTuple = [inc.latitude, inc.longitude];
+          const marker = L.circleMarker(incCoords, {
             radius: 10,
             color: '#ffffff',
             weight: 2.5,
@@ -1339,12 +1406,11 @@ export const CommandMap = React.forwardRef<CommandMapHandle, CommandMapProps>(
             ],
             footerNote: inc.note,
           });
-          marker.bindTooltip(card, {
-            direction: 'top',
-            className: 'rm-rich-tooltip',
-            opacity: 1,
+          attachSmartRichTooltip(marker, card, incCoords, 14);
+          marker.on('click', () => {
+            marker.closeTooltip();
+            onSelectIncident?.(inc);
           });
-          marker.on('click', () => onSelectIncident?.(inc));
           marker.addTo(truckLayer);
         }
       }
@@ -1436,7 +1502,7 @@ export const CommandMap = React.forwardRef<CommandMapHandle, CommandMapProps>(
           footerNote: `${liveGpsFix.latitude.toFixed(5)}, ${liveGpsFix.longitude.toFixed(5)} · Updated ${new Date(liveGpsFix.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`,
         });
 
-        L.marker(gpsCoords, {
+        const gpsMarker = L.marker(gpsCoords, {
           icon: L.divIcon({
             html: gpsEl,
             className: '',
@@ -1444,15 +1510,346 @@ export const CommandMap = React.forwardRef<CommandMapHandle, CommandMapProps>(
             iconAnchor: [10, 10],
           }),
           zIndexOffset: 500,
-        })
-          .bindTooltip(gpsCard, {
-            direction: 'top',
-            offset: [0, -12],
-            className: 'rm-rich-tooltip',
-            opacity: 1,
-          })
-          .bindPopup(gpsCard)
-          .addTo(truckLayer);
+        });
+        attachSmartRichTooltip(gpsMarker, gpsCard, gpsCoords, 14);
+        gpsMarker.bindPopup(gpsCard, safePopupOptions);
+        gpsMarker.addTo(truckLayer);
+      }
+
+      // 13. Worldwide Multi-Source Disasters (USGS, NASA EONET, GDACS, WMO SWIC, UN OCHA ReliefWeb)
+      if (globalDisasters && globalDisasters.length > 0) {
+        const categoryColorMap: Record<DisasterCategory, string> = {
+          earthquake: '#f59e0b',
+          wildfire: '#f97316',
+          storm: '#0284c7',
+          flood: '#2563eb',
+          volcano: '#e11d48',
+          tsunami: '#0891b2',
+          drought: '#ca8a04',
+          other: '#64748b',
+        };
+
+        const buildGlobalDisasterPopup = (
+          feature: GlobalDisasterFeature,
+          primaryLatLng: LatLngTuple,
+        ): HTMLElement => {
+          const props = feature.properties;
+          const color = categoryColorMap[props.category] || '#dc2626';
+          const root = createRichMarkerCardElement({
+            kicker: `${props.source} · ${props.country.toUpperCase()}`,
+            title: props.title,
+            statusText: props.severity.toUpperCase(),
+            statusColor:
+              props.severity === 'critical'
+                ? '#dc2626'
+                : props.severity === 'high'
+                  ? '#ea580c'
+                  : color,
+            weather,
+            meters: [
+              {
+                label: props.magnitudeOrLevel ? 'Magnitude / Scale' : 'Alert Severity',
+                valueText: props.magnitudeOrLevel || props.severity.toUpperCase(),
+                percent:
+                  props.severity === 'critical'
+                    ? 98
+                    : props.severity === 'high'
+                      ? 78
+                      : props.severity === 'moderate'
+                        ? 55
+                        : 32,
+                color,
+              },
+              {
+                label: 'Coordinates (WGS-84)',
+                valueText: `${primaryLatLng[0].toFixed(3)}, ${primaryLatLng[1].toFixed(3)}`,
+                percent: 100,
+                color: '#0b2cf2',
+              },
+            ],
+            footerNote: `UTC: ${new Date(props.timestamp).toISOString().replace('T', ' ').slice(0, 16)}Z`,
+          });
+
+          const actionsRow = document.createElement('div');
+          actionsRow.style.display = 'flex';
+          actionsRow.style.alignItems = 'center';
+          actionsRow.style.justifyContent = 'space-between';
+          actionsRow.style.gap = '6px';
+          actionsRow.style.marginTop = '8px';
+
+          const safeReportUrl = sanitizeExternalUrl(props.url);
+          if (safeReportUrl) {
+            const link = document.createElement('a');
+            link.href = safeReportUrl;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = 'Official Bulletin ↗';
+            link.style.fontSize = '10px';
+            link.style.fontWeight = '600';
+            link.style.color = '#0b2cf2';
+            link.style.textDecoration = 'underline';
+            actionsRow.appendChild(link);
+          }
+
+          if (onInspectDisasterArea) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = 'Scan Nearby Shelters';
+            btn.style.fontSize = '10px';
+            btn.style.fontWeight = '600';
+            btn.style.padding = '3px 7px';
+            btn.style.borderRadius = '6px';
+            btn.style.border = '1px solid rgba(11, 44, 242, 0.35)';
+            btn.style.background = 'rgba(11, 44, 242, 0.1)';
+            btn.style.color = '#0b2cf2';
+            btn.style.cursor = 'pointer';
+            btn.addEventListener('click', () => onInspectDisasterArea(primaryLatLng));
+            actionsRow.appendChild(btn);
+          }
+
+          root.appendChild(actionsRow);
+          return root;
+        };
+
+        for (const feature of globalDisasters) {
+          const cat = feature.properties.category;
+          if (enabledDisasterCategories && enabledDisasterCategories[cat] === false) {
+            continue;
+          }
+          const color = categoryColorMap[cat] || '#dc2626';
+          const geom = feature.geometry;
+
+          if (geom.type === 'Point') {
+            const [lng, lat] = geom.coordinates;
+            const coords: LatLngTuple = [lat, lng];
+            const radiusPx =
+              feature.properties.severity === 'critical'
+                ? 9
+                : feature.properties.severity === 'high'
+                  ? 7.5
+                  : 6;
+            const marker = L.circleMarker(coords, {
+              radius: radiusPx,
+              color: '#ffffff',
+              weight: 2,
+              fillColor: color,
+              fillOpacity: 0.9,
+            });
+            const popupEl = buildGlobalDisasterPopup(feature, coords);
+            marker.bindPopup(popupEl, safePopupOptions);
+            marker.bindTooltip(
+              `${feature.properties.source} · ${feature.properties.title} (${feature.properties.severity.toUpperCase()})`,
+            );
+            marker.addTo(hazardLayer);
+
+            if (
+              feature.properties.severity === 'critical' ||
+              feature.properties.severity === 'high'
+            ) {
+              const dangerMeters = (feature.properties.affectedRadiusKm ?? 15) * 1000;
+              L.circle(coords, {
+                radius: dangerMeters,
+                color,
+                weight: 1.4,
+                dashArray: '5 5',
+                fillColor: color,
+                fillOpacity: 0.08,
+              }).addTo(hazardLayer);
+            }
+          } else if (geom.type === 'Polygon') {
+            const ring = geom.coordinates[0];
+            if (Array.isArray(ring) && ring.length >= 3) {
+              const latLngs: LatLngTuple[] = ring.map(([lng, lat]) => [lat, lng]);
+              const poly = L.polygon(latLngs, {
+                color,
+                weight: 2,
+                dashArray: '5 4',
+                fillColor: color,
+                fillOpacity: 0.18,
+              });
+              poly.bindPopup(buildGlobalDisasterPopup(feature, latLngs[0]), safePopupOptions);
+              poly.addTo(hazardLayer);
+            }
+          } else if (geom.type === 'MultiPolygon') {
+            for (const polyCoords of geom.coordinates) {
+              const ring = polyCoords[0];
+              if (Array.isArray(ring) && ring.length >= 3) {
+                const latLngs: LatLngTuple[] = ring.map(([lng, lat]) => [lat, lng]);
+                const poly = L.polygon(latLngs, {
+                  color,
+                  weight: 2,
+                  dashArray: '5 4',
+                  fillColor: color,
+                  fillOpacity: 0.18,
+                });
+                poly.bindPopup(buildGlobalDisasterPopup(feature, latLngs[0]), safePopupOptions);
+                poly.addTo(hazardLayer);
+              }
+            }
+          }
+        }
+      }
+
+      // 14. Global OpenStreetMap Overpass Shelters, Refugee Sites & Emergency Hospitals (24h Grid Cache)
+      if (globalShelters && globalShelters.length > 0) {
+        for (const sh of globalShelters) {
+          const isHospital = sh.properties.category === 'hospital';
+          if (isHospital && !showOsmHospitals) continue;
+          if (!isHospital && !showOsmShelters) continue;
+
+          const [lng, lat] = sh.geometry.coordinates;
+          const coords: LatLngTuple = [lat, lng];
+          const fillColor = isHospital ? '#e11d48' : '#10b981';
+
+          const marker = L.circleMarker(coords, {
+            radius: isHospital ? 6.5 : 7.5,
+            color: '#ffffff',
+            weight: 2,
+            fillColor,
+            fillOpacity: 0.92,
+          });
+
+          const popupRoot = createRichMarkerCardElement({
+            kicker: `OSM OVERPASS · ${sh.properties.category.replace(/_/g, ' ').toUpperCase()}`,
+            title: sh.properties.name,
+            statusText: isHospital ? 'MEDICAL' : 'SAFE SHELTER',
+            statusColor: fillColor,
+            weather,
+            meters: [
+              {
+                label: 'Coordinates',
+                valueText: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+                percent: 100,
+                color: fillColor,
+              },
+            ],
+            footerNote: sh.properties.address || `OSM ID: ${sh.properties.osmId}`,
+          });
+
+          if (onRouteToSafeCoords) {
+            const routeBtn = document.createElement('button');
+            routeBtn.type = 'button';
+            routeBtn.textContent = 'Calculate OSRM Evacuation Route Here';
+            routeBtn.style.marginTop = '8px';
+            routeBtn.style.width = '100%';
+            routeBtn.style.padding = '5px 8px';
+            routeBtn.style.borderRadius = '8px';
+            routeBtn.style.border = '1px solid rgba(16, 185, 129, 0.45)';
+            routeBtn.style.background = 'rgba(16, 185, 129, 0.14)';
+            routeBtn.style.color = '#065f46';
+            routeBtn.style.fontSize = '10.5px';
+            routeBtn.style.fontWeight = '700';
+            routeBtn.style.cursor = 'pointer';
+            routeBtn.addEventListener('click', () =>
+              onRouteToSafeCoords(coords, sh.properties.name),
+            );
+            popupRoot.appendChild(routeBtn);
+          }
+
+          marker.bindPopup(popupRoot, safePopupOptions);
+          marker.bindTooltip(`${sh.properties.name} (${sh.properties.category.replace(/_/g, ' ')})`);
+          marker.addTo(facilities);
+        }
+      }
+
+      // 15. Global Crowdsourced / Volunteer Live Relief Camps (/api/camps)
+      if (showVolunteerCamps && volunteerCamps && volunteerCamps.length > 0) {
+        for (const vc of volunteerCamps) {
+          const statusColor =
+            vc.capacityStatus === 'open'
+              ? '#10b981'
+              : vc.capacityStatus === 'urgent_needs'
+                ? '#f59e0b'
+                : '#ef4444';
+
+          const marker = L.circleMarker(vc.coordinates, {
+            radius: 9,
+            color: '#ffffff',
+            weight: 2.5,
+            fillColor: statusColor,
+            fillOpacity: 0.96,
+          });
+
+          const activeSupplies = [
+            vc.supplies.water ? 'Water' : null,
+            vc.supplies.food ? 'Food' : null,
+            vc.supplies.medical ? 'Medical' : null,
+            vc.supplies.power ? 'Power' : null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+
+          const popupRoot = createRichMarkerCardElement({
+            kicker: `VOLUNTEER CAMP · ${vc.country.toUpperCase()}`,
+            title: vc.name,
+            statusText: vc.capacityStatus.replace('_', ' ').toUpperCase(),
+            statusColor,
+            weather,
+            meters: [
+              {
+                label: 'Available Supplies',
+                valueText: activeSupplies || 'Shelter Only',
+                percent: Math.max(25, activeSupplies.split('·').filter(Boolean).length * 25),
+                color: '#0b2cf2',
+              },
+              {
+                label: 'Community Verification',
+                valueText: `${vc.upvotes} upvotes (${vc.verifiedByCommunity ? 'VERIFIED' : 'ACTIVE'})`,
+                percent: Math.min(100, vc.upvotes * 34),
+                color: vc.verifiedByCommunity ? '#10b981' : '#f59e0b',
+              },
+            ],
+            footerNote: vc.contactOrNote
+              ? `${vc.region} · ${vc.contactOrNote}`
+              : `${vc.region} · Reported by ${vc.reportedBy}`,
+          });
+
+          const btnRow = document.createElement('div');
+          btnRow.style.display = 'flex';
+          btnRow.style.gap = '6px';
+          btnRow.style.marginTop = '8px';
+
+          if (onUpvoteVolunteerCamp) {
+            const upBtn = document.createElement('button');
+            upBtn.type = 'button';
+            upBtn.textContent = `+1 Verify (${vc.upvotes})`;
+            upBtn.style.flex = '1';
+            upBtn.style.padding = '5px 7px';
+            upBtn.style.borderRadius = '8px';
+            upBtn.style.border = '1px solid rgba(245, 158, 11, 0.45)';
+            upBtn.style.background = 'rgba(245, 158, 11, 0.14)';
+            upBtn.style.color = '#92400e';
+            upBtn.style.fontSize = '10px';
+            upBtn.style.fontWeight = '700';
+            upBtn.style.cursor = 'pointer';
+            upBtn.addEventListener('click', () => onUpvoteVolunteerCamp(vc.id));
+            btnRow.appendChild(upBtn);
+          }
+
+          if (onRouteToSafeCoords) {
+            const routeBtn = document.createElement('button');
+            routeBtn.type = 'button';
+            routeBtn.textContent = 'OSRM Route Here';
+            routeBtn.style.flex = '1';
+            routeBtn.style.padding = '5px 7px';
+            routeBtn.style.borderRadius = '8px';
+            routeBtn.style.border = '1px solid rgba(16, 185, 129, 0.45)';
+            routeBtn.style.background = 'rgba(16, 185, 129, 0.14)';
+            routeBtn.style.color = '#065f46';
+            routeBtn.style.fontSize = '10px';
+            routeBtn.style.fontWeight = '700';
+            routeBtn.style.cursor = 'pointer';
+            routeBtn.addEventListener('click', () =>
+              onRouteToSafeCoords(vc.coordinates, vc.name),
+            );
+            btnRow.appendChild(routeBtn);
+          }
+
+          popupRoot.appendChild(btnRow);
+          marker.bindPopup(popupRoot, safePopupOptions);
+          marker.bindTooltip(`Volunteer Camp: ${vc.name} (${vc.upvotes} verified)`);
+          marker.addTo(facilities);
+        }
       }
     }, [
       warehouses,
@@ -1473,9 +1870,19 @@ export const CommandMap = React.forwardRef<CommandMapHandle, CommandMapProps>(
       liveAlerts,
       liveOsrmRoute,
       liveGpsFix,
+      globalDisasters,
+      enabledDisasterCategories,
+      globalShelters,
+      showOsmShelters,
+      showOsmHospitals,
+      volunteerCamps,
+      showVolunteerCamps,
       onSelectEntity,
       onSelectFacility,
       onSelectIncident,
+      onRouteToSafeCoords,
+      onUpvoteVolunteerCamp,
+      onInspectDisasterArea,
     ]);
 
     // Smooth Fleet Animation Loop

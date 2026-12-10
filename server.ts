@@ -12,6 +12,9 @@ import routeHandler from './api/route.ts';
 import regionsHandler from './api/regions.ts';
 import facilitiesHandler from './api/facilities.ts';
 import alertsHandler from './api/alerts.ts';
+import disastersHandler from './api/disasters.ts';
+import sheltersHandler from './api/shelters.ts';
+import campsHandler from './api/camps.ts';
 import healthHandler from './api/health.ts';
 import v1Handler from './api/v1.ts';
 
@@ -61,6 +64,15 @@ app.all('/api/facilities', (req, res) => {
 });
 app.all('/api/alerts', (req, res) => {
   void alertsHandler(req, res);
+});
+app.all('/api/disasters', (req, res) => {
+  void disastersHandler(req, res);
+});
+app.all('/api/shelters', (req, res) => {
+  void sheltersHandler(req, res);
+});
+app.all('/api/camps', (req, res) => {
+  void campsHandler(req, res);
 });
 app.all('/api/v1/*', (req, res) => {
   void v1Handler(req, res);

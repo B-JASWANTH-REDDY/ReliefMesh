@@ -69,6 +69,7 @@ interface DriverPreviewModalProps {
     longitude: number;
     accuracyMeters?: number;
   }) => Promise<void>;
+  onOpenEvacuationWaypoints?: () => void;
 }
 
 const INCIDENT_TYPES: { value: IncidentTypeLive; label: string }[] = [
@@ -99,6 +100,7 @@ export const DriverPreviewModal: React.FC<DriverPreviewModalProps> = React.memo(
     onReportRoadBlockedSos,
     onSubmitLiveDriverSos,
     onSendLiveVehicleGps,
+    onOpenEvacuationWaypoints,
   }) => {
     const isDemo = operationalMode === 'DEMONSTRATION';
 
@@ -688,6 +690,16 @@ export const DriverPreviewModal: React.FC<DriverPreviewModalProps> = React.memo(
 
           {/* Sticky Thumb-Zone SOS Dock (Unified Liquid Footer) */}
           <div className="px-4 sm:px-5 py-3.5 rm-liquid-footer shrink-0 space-y-1.5">
+            {onOpenEvacuationWaypoints && (
+              <button
+                type="button"
+                onClick={onOpenEvacuationWaypoints}
+                className="w-full min-h-[38px] px-3 py-2 rounded-full rm-liquid-card hover:bg-white/70 text-[#141619] font-semibold text-[11.5px] flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              >
+                <Navigation className="w-3.5 h-3.5 text-[#0b2cf2] shrink-0" />
+                <span>Export & Print Step-by-Step OSRM Evacuation Waypoints</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={isBusy || submitting || (!isDemo && !userProfile)}

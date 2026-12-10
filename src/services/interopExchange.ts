@@ -441,6 +441,21 @@ export const OPENAPI_V1_SPEC = {
     '/feedback': {
       post: { summary: 'Record structured operator review feedback on a Decision Replay (no automatic retraining)' },
     },
+    '/frontier/telemetry': {
+      get: { summary: 'Fetch 17-layer Frontier Resilience & Swarm telemetry (Copernicus DEM elevation, wind/air plume safety, OpenSky ADS-B deconfliction, 48h camp stockout forecast, cold-chain, RFC 9171 DTN bundle)' },
+    },
+    '/frontier/fhir-bundle': {
+      get: { summary: 'Export HL7 FHIR R4 Hospital ICU Bed, Oxygen & Triage Capacity MeasureReport Bundle' },
+    },
+    '/frontier/edxl-envelope': {
+      get: { summary: 'Export OASIS EDXL-DE 2.0 XML distribution envelope wrapping CAP 1.2 alert for UN/Gov EOC exchange' },
+    },
+    '/frontier/verify-handshake': {
+      post: { summary: 'Generate or cryptographically verify W3C WebCrypto SHA-256 Tamper-Proof Aid Handshake QR receipt' },
+    },
+    '/frontier/dtn-bundle': {
+      post: { summary: 'Generate RFC 9171 DTN Bundle Protocol v7 store-carry-forward data-mule packet with Yjs CRDT state vector' },
+    },
   },
 };
 

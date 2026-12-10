@@ -1,12 +1,21 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { RouteProxyRequestSchema, type OsrmRouteResult } from '../src/types/live.ts';
+import {
+  RouteProxyRequestSchema,
+  type OsrmRouteResult,
+  type OsrmTurnStep,
+} from '../src/types/live.ts';
 import type { LatLngTuple } from '../src/types/domain.ts';
 import {
+  bearingToCompassDirection,
+  buildGeometricFallbackSteps,
+  computeInitialBearingDegrees,
   computePolylineLengthKm,
   haversineDistanceKm,
   polylineIntersectsPolygon,
 } from '../src/services/geoUtils.ts';
 import { checkRateLimit } from './_store.ts';
+
+export { bearingToCompassDirection, buildGeometricFallbackSteps, computeInitialBearingDegrees };
 
 type ApiRequest = IncomingMessage & { body?: unknown; method?: string };
 type ApiResponse = ServerResponse;
@@ -47,11 +56,91 @@ function routeHitsAnyHazard(
   return hazardPolygons.some((poly) => polylineIntersectsPolygon(waypoints, poly));
 }
 
+interface RawOsrmStep {
+  distance?: number;
+  duration?: number;
+  name?: string;
+  ref?: string;
+  maneuver?: {
+    type?: string;
+    modifier?: string;
+    bearing_after?: number;
+    location?: [number, number];
+  };
+}
+
+function formatManeuverInstruction(
+  step: RawOsrmStep,
+  stepIndex: number,
+  totalSteps: number,
+  compass: string,
+): { instruction: string; roadName: string; maneuverType: string; maneuverModifier?: string } {
+  const mType = step.maneuver?.type || (stepIndex === 0 ? 'depart' : 'continue');
+  const modifier = step.maneuver?.modifier;
+  const roadName =
+    [step.name, step.ref ? `(${step.ref})` : ''].filter(Boolean).join(' ').trim() ||
+    'Local Corridor';
+
+  if (mType === 'depart' || stepIndex === 0) {
+    return {
+      instruction: `Depart heading ${compass} onto ${roadName}`,
+      roadName,
+      maneuverType: 'depart',
+      maneuverModifier: modifier,
+    };
+  }
+  if (mType === 'arrive' || stepIndex === totalSteps - 1) {
+    return {
+      instruction: `Arrive at verified safe destination via ${roadName}`,
+      roadName,
+      maneuverType: 'arrive',
+      maneuverModifier: modifier,
+    };
+  }
+  if (mType === 'roundabout' || mType === 'rotary') {
+    return {
+      instruction: `Enter roundabout and exit onto ${roadName} (${compass})`,
+      roadName,
+      maneuverType: mType,
+      maneuverModifier: modifier,
+    };
+  }
+  if (mType === 'fork' || mType === 'off ramp' || mType === 'on ramp') {
+    const dir = modifier ? `Keep ${modifier}` : 'Take ramp';
+    return {
+      instruction: `${dir} toward ${roadName} (${compass})`,
+      roadName,
+      maneuverType: mType,
+      maneuverModifier: modifier,
+    };
+  }
+  if (modifier) {
+    const capMod = modifier.charAt(0).toUpperCase() + modifier.slice(1);
+    return {
+      instruction: `Turn ${capMod} onto ${roadName} (${compass})`,
+      roadName,
+      maneuverType: mType,
+      maneuverModifier: modifier,
+    };
+  }
+  return {
+    instruction: `Continue ${compass} along ${roadName}`,
+    roadName,
+    maneuverType: mType,
+  };
+}
+
 async function queryOsrm(points: LatLngTuple[]): Promise<
-  { waypoints: LatLngTuple[]; distanceKm: number; etaMinutes: number; summary: string }[]
+  {
+    waypoints: LatLngTuple[];
+    distanceKm: number;
+    etaMinutes: number;
+    summary: string;
+    steps: OsrmTurnStep[];
+  }[]
 > {
   const coordStr = points.map(([lat, lng]) => `${lng.toFixed(6)},${lat.toFixed(6)}`).join(';');
-  const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson&alternatives=true&steps=false`;
+  const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson&alternatives=true&steps=true`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -60,7 +149,7 @@ async function queryOsrm(points: LatLngTuple[]): Promise<
       signal: controller.signal,
       headers: {
         Accept: 'application/json',
-        'User-Agent': 'ReliefMeshAI/2.0 (Emergency Coordination Platform)',
+        'User-Agent': 'ReliefMeshAI/2.4 (Emergency Coordination Platform)',
       },
     });
     if (!response.ok) throw new Error(`OSRM HTTP ${response.status}`);
@@ -70,7 +159,10 @@ async function queryOsrm(points: LatLngTuple[]): Promise<
         distance?: number;
         duration?: number;
         geometry?: { coordinates?: [number, number][] };
-        legs?: { summary?: string }[];
+        legs?: {
+          summary?: string;
+          steps?: RawOsrmStep[];
+        }[];
       }[];
     };
     if (data.code !== 'Ok' || !Array.isArray(data.routes)) return [];
@@ -83,11 +175,48 @@ async function queryOsrm(points: LatLngTuple[]): Promise<
           .map(([lng, lat]) => [Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
         const summary =
           r.legs?.map((l) => l.summary).filter(Boolean).join(' → ') || 'Regional Road Corridor';
+
+        const rawSteps: RawOsrmStep[] = (r.legs ?? []).flatMap((leg) => leg.steps ?? []);
+        let cumulativeKm = 0;
+        const parsedSteps: OsrmTurnStep[] = rawSteps
+          .map((s, idx) => {
+            const loc = s.maneuver?.location;
+            const lat = Array.isArray(loc) && loc.length >= 2 ? Number(loc[1].toFixed(6)) : waypoints[0]?.[0] ?? 0;
+            const lng = Array.isArray(loc) && loc.length >= 2 ? Number(loc[0].toFixed(6)) : waypoints[0]?.[1] ?? 0;
+            const bearing = Math.round(((s.maneuver?.bearing_after ?? 0) % 360 + 360) % 360);
+            const compass = bearingToCompassDirection(bearing);
+            const legKm = Math.round(((s.distance ?? 0) / 1000) * 100) / 100;
+            cumulativeKm = Math.round((cumulativeKm + legKm) * 100) / 100;
+            const durationMins = Math.max(0.2, Math.round(((s.duration ?? 0) / 60) * 10) / 10);
+            const formatted = formatManeuverInstruction(s, idx, rawSteps.length, compass);
+
+            return {
+              stepNumber: idx + 1,
+              instruction: formatted.instruction,
+              roadName: formatted.roadName,
+              maneuverType: formatted.maneuverType,
+              maneuverModifier: formatted.maneuverModifier,
+              distanceKm: legKm,
+              cumulativeDistanceKm: cumulativeKm,
+              durationMinutes: durationMins,
+              coords: [lat, lng] as LatLngTuple,
+              bearingDegrees: bearing,
+              compassDirection: compass,
+            };
+          })
+          .filter((s, idx, arr) => idx === 0 || idx === arr.length - 1 || s.distanceKm > 0);
+
+        const steps =
+          parsedSteps.length > 0
+            ? parsedSteps.map((s, idx) => ({ ...s, stepNumber: idx + 1 }))
+            : buildGeometricFallbackSteps(waypoints);
+
         return {
           waypoints,
           distanceKm: Math.round(((r.distance ?? 0) / 1000) * 10) / 10,
           etaMinutes: Math.max(2, Math.round((r.duration ?? 0) / 60)),
           summary,
+          steps,
         };
       })
       .filter((r) => r.waypoints.length >= 2);
@@ -143,6 +272,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         status: 'OSRM_LIVE',
         provider: 'OSRM_PUBLIC',
         waypoints: safeDirect.waypoints,
+        steps: safeDirect.steps,
         distanceKm: safeDirect.distanceKm,
         etaMinutes: safeDirect.etaMinutes,
         roadSummary: safeDirect.summary,
@@ -154,7 +284,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
-    // Direct OSRM routes intersect a hazard -> compute real road detour via perpendicular bypass waypoints
     if (hazards.length > 0) {
       const primaryHazard = hazards[0];
       const dLat = destination[0] - origin[0];
@@ -188,6 +317,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           status: 'OSRM_LIVE',
           provider: 'OSRM_PUBLIC',
           waypoints: best.waypoints,
+          steps: best.steps,
           distanceKm: best.distanceKm,
           etaMinutes: best.etaMinutes,
           roadSummary: `${best.summary} (OSRM Hazard Detour)`,
@@ -200,12 +330,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       }
     }
 
-    // If OSRM responded but no safe road path avoided all hazards
     if (directCandidates.length > 0 && hazardPolygons.length > 0) {
       const result: OsrmRouteResult = {
         status: 'NO_SAFE_ROUTE',
         provider: 'OSRM_PUBLIC',
         waypoints: [],
+        steps: [],
         distanceKm: 0,
         etaMinutes: 0,
         roadSummary: 'All OSRM corridors intersect active hazards',
@@ -218,10 +348,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
   } catch {
-    // OSRM unreachable — return explicit geometric fallback (never disguised as OSRM_LIVE)
+    // OSRM unreachable — return explicit geometric fallback
   }
 
-  // Deterministic geometric bypass fallback ONLY when OSRM is unreachable
   const mid: LatLngTuple = [(origin[0] + destination[0]) / 2, (origin[1] + destination[1]) / 2];
   let fallbackWaypoints: LatLngTuple[] = [origin, destination];
 
@@ -244,6 +373,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     status: 'GEOMETRIC_FALLBACK',
     provider: 'GEOMETRIC_FALLBACK',
     waypoints: fallbackWaypoints,
+    steps: buildGeometricFallbackSteps(fallbackWaypoints),
     distanceKm: Math.round(distKm * 10) / 10,
     etaMinutes: Math.max(4, Math.round((distKm / 34) * 60)),
     roadSummary: 'Geometric Corridor Estimate (OSRM Unreachable)',

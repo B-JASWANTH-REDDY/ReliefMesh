@@ -13,9 +13,7 @@ interface WeatherOverlayWidgetProps {
 
 export const WeatherOverlayWidget: React.FC<WeatherOverlayWidgetProps> = React.memo(
   ({ weather, hazards, threatLevel, operationalMode = 'REAL_CONNECTED', regionName }) => {
-    const [expanded, setExpanded] = useState(() =>
-      typeof window !== 'undefined' ? window.innerWidth >= 640 : true,
-    );
+    const [expanded, setExpanded] = useState(false);
 
     const isDemo = operationalMode === 'DEMONSTRATION';
 
@@ -159,11 +157,11 @@ export const WeatherOverlayWidget: React.FC<WeatherOverlayWidgetProps> = React.m
     return (
       <aside
         aria-label="Live Weather Telemetry Overlay"
-        className="fixed left-3 sm:left-4 top-[148px] sm:top-[152px] lg:top-[110px] z-22 pointer-events-auto"
+        className="pointer-events-auto"
       >
         <div
-          className={`rounded-[20px] rm-liquid-surface transition-all duration-300 ${
-            expanded ? 'w-[224px] sm:w-[244px] p-3.5' : 'px-3 py-2'
+          className={`w-[224px] sm:w-[244px] rounded-[20px] rm-liquid-surface transition-all duration-300 ${
+            expanded ? 'p-3.5' : 'px-3 py-2.5'
           } ${telemetry.isSpiking ? 'ring-1 ring-[#e8554e]/45' : ''}`}
         >
           <button

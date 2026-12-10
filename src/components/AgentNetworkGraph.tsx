@@ -25,8 +25,8 @@ export const AgentNetworkGraph: React.FC<AgentNetworkGraphProps> = React.memo(
     const activeIdx = thinkingRole ? NODES.findIndex((n) => n.role === thinkingRole) : -1;
 
     return (
-      <div className="px-3 py-1.5 border-b border-black/6 bg-white/50 shrink-0">
-        <div className="flex items-center justify-between text-[9px] font-mono-num text-[#6c7278] mb-1">
+      <div className="px-3 py-1 border-b border-black/6 bg-white/50 shrink-0">
+        <div className="flex items-center justify-between text-[8.5px] font-mono-num text-[#5c636a] mb-0.5">
           <span>4-AGENT MESH TOPOLOGY</span>
           <span
             className={`px-1.5 py-0.5 rounded-full font-semibold ${
@@ -46,15 +46,16 @@ export const AgentNetworkGraph: React.FC<AgentNetworkGraphProps> = React.memo(
         </div>
 
         <svg
-          viewBox="0 0 298 52"
-          className="w-full h-[46px] overflow-visible"
+          viewBox="0 0 298 48"
+          preserveAspectRatio="xMidYMid meet"
+          className="w-full h-[40px] overflow-hidden"
           role="img"
           aria-label="Live 4-agent coordination network graph"
         >
           {/* Optional conflict-resolution feedback loop arc (Route -> Inventory) */}
           {hasConflictLoop && (
             <path
-              d="M 186 12 Q 149 -2 112 12"
+              d="M 186 10 Q 149 -2 112 10"
               fill="none"
               stroke="#e8554e"
               strokeWidth="1.4"
@@ -64,23 +65,23 @@ export const AgentNetworkGraph: React.FC<AgentNetworkGraphProps> = React.memo(
 
           {/* Directional Edges between the 4 Agents */}
           {[0, 1, 2].map((i) => {
-            const x1 = NODES[i].x + 15;
-            const x2 = NODES[i + 1].x - 15;
+            const x1 = NODES[i].x + 14;
+            const x2 = NODES[i + 1].x - 14;
             const isFlowing = activeIdx === i || activeIdx === i + 1;
             const isDone = completedRoles.has(NODES[i].role);
             return (
               <g key={`edge-${i}`}>
                 <line
                   x1={x1}
-                  y1={24}
+                  y1={19}
                   x2={x2}
-                  y2={24}
+                  y2={19}
                   stroke={isFlowing ? '#0b2cf2' : isDone ? '#42b862' : 'rgba(20,22,25,0.18)'}
                   strokeWidth={isFlowing ? '2.4' : '1.6'}
                   strokeDasharray={isFlowing ? '4 3' : undefined}
                 />
                 {isFlowing && (
-                  <circle r="3" cy="24" fill="#0b2cf2">
+                  <circle r="3" cy="19" fill="#0b2cf2">
                     <animate
                       attributeName="cx"
                       from={x1}
@@ -99,34 +100,34 @@ export const AgentNetworkGraph: React.FC<AgentNetworkGraphProps> = React.memo(
             const isThinking = thinkingRole === node.role;
             const isDone = completedRoles.has(node.role);
             return (
-              <g key={node.role} transform={`translate(${node.x}, 24)`}>
+              <g key={node.role} transform={`translate(${node.x}, 19)`}>
                 {isThinking && (
-                  <circle r="17" fill="none" stroke={node.color} strokeWidth="2" opacity="0.45">
-                    <animate attributeName="r" values="13;19;13" dur="1.1s" repeatCount="indefinite" />
+                  <circle r="16" fill="none" stroke={node.color} strokeWidth="2" opacity="0.45">
+                    <animate attributeName="r" values="12;17;12" dur="1.1s" repeatCount="indefinite" />
                     <animate attributeName="opacity" values="0.7;0.1;0.7" dur="1.1s" repeatCount="indefinite" />
                   </circle>
                 )}
                 <circle
-                  r="13"
+                  r="12"
                   fill={isThinking ? node.color : isDone ? '#141618' : '#ffffff'}
                   stroke={node.color}
                   strokeWidth="2"
                 />
                 <text
-                  y="3.5"
+                  y="3"
                   textAnchor="middle"
                   fill={isThinking || isDone ? '#ffffff' : '#141619'}
-                  fontSize="9"
+                  fontSize="8.5"
                   fontWeight="700"
                   fontFamily="IBM Plex Mono, monospace"
                 >
                   {node.num}
                 </text>
                 <text
-                  y="24"
+                  y="23"
                   textAnchor="middle"
                   fill="#4b5258"
-                  fontSize="8.5"
+                  fontSize="8"
                   fontWeight="600"
                   fontFamily="Plus Jakarta Sans, sans-serif"
                 >

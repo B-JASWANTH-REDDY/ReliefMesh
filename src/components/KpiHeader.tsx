@@ -345,7 +345,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
     }, [searchQuery, warehouses, camps, trucks]);
 
     const navTabClass = ({ isActive }: { isActive: boolean }) =>
-      `inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-medium transition-all whitespace-nowrap shrink-0 ${
+      `inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11.5px] sm:text-[12.5px] font-medium transition-all whitespace-nowrap shrink-0 ${
         isActive
           ? 'bg-[#141618] text-white shadow-[0_4px_12px_rgba(0,0,0,0.18)]'
           : 'text-white hover:bg-white/15'
@@ -364,7 +364,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
     return (
       <div ref={headerRef} className="pointer-events-none fixed top-0 left-0 right-0 z-30">
         {/* ROW 1: Floating Responsive Top Header Bar */}
-        <header className="pt-2.5 sm:pt-3.5 px-3 sm:px-5 flex items-center justify-between gap-2 relative">
+        <header className="pt-2.5 sm:pt-3 px-3 sm:px-5 flex items-center justify-between gap-2 w-full max-w-full relative">
           {/* Left: Brand Logo + Mode Indicator */}
           <div className="pointer-events-auto flex items-center gap-2 shrink-0">
             <NavLink to="/" className="inline-flex items-center gap-1.5 sm:gap-2 text-[#131518]">
@@ -391,7 +391,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
                   ? 'Currently in isolated Simulated Demo Mode. Click to return to Real Connected Data.'
                   : 'Currently in Real Connected Mode (live weather, Overpass, GDACS, OSRM, Firestore). Click to try isolated Demo Exercise.'
               }
-              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono-num font-bold tracking-wide cursor-pointer transition-colors border ${
+              className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono-num font-bold tracking-wide cursor-pointer transition-colors border ${
                 isDemo
                   ? 'bg-amber-100/95 text-amber-950 border-amber-300'
                   : 'bg-white/90 text-[#141619] border-black/10 hover:bg-white'
@@ -406,10 +406,10 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
             </button>
           </div>
 
-          {/* Center (Desktop lg+): Floating Frosted Navigation Pill Group */}
+          {/* Center (Tablet & Desktop md+): Floating Frosted Navigation Pill Group */}
           <nav
             aria-label="Primary Navigation"
-            className="pointer-events-auto hidden lg:inline-flex items-center gap-1 p-1 rounded-full rm-glass-pill mx-auto"
+            className="pointer-events-auto hidden md:inline-flex items-center gap-1 p-1 rounded-full rm-glass-pill shrink-0"
           >
             <NavLink to="/" end className={navTabClass}>
               <span>{t.navLive === 'LIVE OPERATIONS' ? 'Live Map' : t.navLive}</span>
@@ -431,7 +431,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
           </nav>
 
           {/* Right Controls */}
-          <div className="pointer-events-auto flex items-center gap-1.5 shrink-0 relative">
+          <div className="pointer-events-auto flex items-center justify-end gap-1.5 shrink-0 relative">
             {/* Firebase Auth & Firestore Status Pill */}
             {!isDemo && (
               <button
@@ -443,7 +443,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
                     ? `Signed in as ${userProfile.displayName} (${userProfile.role}) · ${firebaseBadgeText}`
                     : 'Sign in with Google to enable real-time Firestore sync & two-device Driver SOS'
                 }
-                className={`h-[34px] sm:h-[36px] px-2.5 sm:px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
+                className={`h-[34px] sm:h-[36px] px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
                   userProfile
                     ? 'rm-glass-pill text-white'
                     : 'bg-[#141618] hover:bg-[#0b2cf2] text-white shadow-md'
@@ -456,7 +456,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
                 ) : (
                   <LogIn className="w-3.5 h-3.5 text-[#dbe846]" />
                 )}
-                <span className="hidden md:inline whitespace-nowrap">
+                <span className="hidden lg:inline whitespace-nowrap">
                   {userProfile ? firebaseBadgeText : 'Sign in'}
                 </span>
               </button>
@@ -489,12 +489,12 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
                 setOpenMenu(null);
                 onOpenOpsHub();
               }}
-              title="Open Operations Intelligence Hub"
+              title="Open Operations Intelligence Hub & 17-Layer Frontier Stack"
               aria-label="Operations Intelligence Hub"
               className="h-[34px] sm:h-[36px] px-2.5 xl:px-3 rounded-full rm-glass-pill text-white text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer shrink-0 relative"
             >
               <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden 2xl:inline whitespace-nowrap">Ops Hub</span>
+              <span className="hidden xl:inline whitespace-nowrap">Ops Hub</span>
               {(offlineQueueCount > 0 || syncStatus === 'OFFLINE') && (
                 <span className="w-2 h-2 rounded-full bg-[#e8554e]" />
               )}
@@ -544,7 +544,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
             </button>
 
             {/* Quick-Dispatch Split Emergency Pill Button */}
-            <div className="inline-flex items-center rounded-full bg-[#0b2cf2] shadow-[0_8px_20px_rgba(11,44,242,0.32)] border border-white/25 overflow-hidden">
+            <div className="inline-flex items-center rounded-full bg-[#0b2cf2] shadow-[0_8px_20px_rgba(11,44,242,0.32)] border border-white/25 overflow-hidden shrink-0">
               <button
                 type="button"
                 disabled={isBusy}
@@ -554,15 +554,15 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
                     ? `Initiate simulated 4-agent sequence for ${selectedZone.label}`
                     : `Run live 4-agent OSRM coordination for ${activeRegion.name}`
                 }
-                className="h-[34px] sm:h-[36px] pl-2.5 sm:pl-3 pr-2 text-white text-[11px] sm:text-[12px] font-semibold inline-flex items-center gap-1.5 hover:bg-[#1436ff] transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                className="h-[34px] sm:h-[36px] pl-2.5 sm:pl-3 pr-2.5 text-white text-[11px] sm:text-[11.5px] font-semibold inline-flex items-center gap-1.5 hover:bg-[#1436ff] transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
                 {isBusy ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                 ) : (
                   <Siren className="w-3.5 h-3.5 text-[#dbe846] shrink-0" />
                 )}
-                <span className="sm:hidden">Dispatch</span>
-                <span className="hidden sm:inline">
+                <span className="lg:hidden">Dispatch</span>
+                <span className="hidden lg:inline">
                   {isDemo ? 'Quick Dispatch' : '4-Agent Dispatch'}
                 </span>
               </button>
@@ -934,8 +934,8 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
           </div>
         </header>
 
-        {/* Responsive Mobile Nav Pill Group */}
-        <div className="mt-1.5 px-3 flex justify-center lg:hidden">
+        {/* Responsive Mobile Nav Pill Group (< md only) */}
+        <div className="mt-1.5 px-3 flex justify-center md:hidden">
           <nav
             aria-label="Mobile Navigation"
             className="pointer-events-auto inline-flex items-center gap-1 p-1 rounded-full rm-glass-pill max-w-full overflow-x-auto no-scrollbar"
@@ -960,7 +960,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
 
         {/* ROW 2: Global Region Switcher + Real Connected / Demo Action Bar */}
         {isLiveMap && (
-          <div className="mt-2 sm:mt-2.5 px-3 sm:px-4 flex justify-center relative">
+          <div className="mt-1.5 sm:mt-2 px-3 sm:px-4 flex justify-center relative">
             <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5 no-scrollbar">
               {/* Global Multi-Region & Any-City Search Trigger */}
               <button
@@ -975,24 +975,19 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
 
               {!isDemo ? (
                 <>
-                  {/* Curated Worldwide Quick-Switch Presets (full list + any-city search inside Region Picker) */}
-                  {PRESET_REGIONS.slice(0, 5).map((preset) => {
-                    const active = preset.id === activeRegion.id;
-                    return (
+                  {/* Curated Worldwide Quick-Switch Presets (excluding current active region to prevent duplicate side-by-side pills) */}
+                  {PRESET_REGIONS.filter((p) => p.id !== activeRegion.id)
+                    .slice(0, 4)
+                    .map((preset) => (
                       <button
                         key={preset.id}
                         type="button"
                         onClick={() => onSelectRegion(preset)}
-                        className={`hidden md:inline-flex h-[34px] px-3 rounded-full text-[11.5px] font-medium items-center whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                          active
-                            ? 'bg-[#0b2cf2] text-white shadow-sm'
-                            : 'rm-glass-pill text-white hover:bg-white/20'
-                        }`}
+                        className="hidden md:inline-flex h-[34px] px-3 rounded-full text-[11.5px] font-medium items-center whitespace-nowrap shrink-0 cursor-pointer transition-colors rm-glass-pill text-white hover:bg-white/20"
                       >
                         {preset.name}
                       </button>
-                    );
-                  })}
+                    ))}
 
                   <button
                     type="button"
