@@ -109,7 +109,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = React.memo(
       <div className="fixed inset-0 pt-[108px] lg:pt-[76px] pb-6 px-3 sm:px-6 overflow-y-auto z-20 rm-liquid-backdrop">
         <div className="max-w-[1380px] mx-auto space-y-4">
           {/* Regional Warehouses Liquid Frosted Glass Card */}
-          <section className="rounded-[24px] rm-liquid-surface overflow-hidden">
+          <section data-guide-id="inventory-warehouse-cards" className="rounded-[24px] rm-liquid-surface overflow-hidden">
             <div className="px-5 py-4 rm-liquid-header flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-[10px] font-mono-num uppercase tracking-[0.06em] text-[#0b2cf2] font-semibold truncate">
@@ -267,7 +267,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = React.memo(
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black/6">
-                  {warehouses.map((wh) => {
+                  {warehouses.map((wh, whIndex) => {
                     const avail = getAvailableStock(wh);
                     const statusStyle =
                       wh.status === 'OFFLINE'
@@ -358,7 +358,10 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = React.memo(
                           {formatShortTime(wh.lastUpdated)}
                         </td>
 
-                        <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                        <td
+                          data-guide-id={whIndex === 0 ? 'inventory-stock-controls' : undefined}
+                          className="py-3.5 px-5 text-right whitespace-nowrap"
+                        >
                           <button
                             type="button"
                             disabled={isViewer || isBusy}
@@ -452,7 +455,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = React.memo(
             </section>
 
             {/* Emergency Relief Order Form (Liquid Frosted Glass + Royal Cobalt CTA) */}
-            <section className="lg:col-span-5 rounded-[24px] rm-liquid-surface p-5">
+            <section data-guide-id="inventory-order-form" className="lg:col-span-5 rounded-[24px] rm-liquid-surface p-5">
               <div>
                 <div className="text-[10px] font-mono-num uppercase tracking-[0.06em] text-[#0b2cf2] font-semibold">
                   4-Agent Autonomous Dispatch

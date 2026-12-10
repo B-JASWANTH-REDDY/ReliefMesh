@@ -495,7 +495,7 @@ export const GlobalDisasterTrackerDock: React.FC<GlobalDisasterTrackerDockProps>
 
   return (
     <>
-      <aside aria-label="Global Disaster & Safe Camp Mesh" className="pointer-events-auto">
+      <aside aria-label="Global Disaster & Safe Camp Mesh" data-guide-id="global-disaster-dock" className="pointer-events-auto">
         <div
           className={`rounded-[20px] rm-liquid-surface text-[#141619] transition-all duration-200 ${
             expanded ? 'w-[min(90vw,312px)] p-3' : 'w-[224px] sm:w-[244px] p-2.5'
@@ -532,6 +532,7 @@ export const GlobalDisasterTrackerDock: React.FC<GlobalDisasterTrackerDockProps>
           <div className="mt-2 space-y-1.5">
             <button
               type="button"
+              data-guide-id="find-nearest-safe-camp"
               onClick={onFindNearestSafeCamp}
               disabled={isRoutingSafeCamp}
               className="w-full h-7.5 px-2.5 rounded-[11px] bg-[#2f8f53] hover:bg-[#267a45] text-white text-[10.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-xs disabled:opacity-50"
@@ -548,6 +549,7 @@ export const GlobalDisasterTrackerDock: React.FC<GlobalDisasterTrackerDockProps>
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
+                data-guide-id="evacuation-waypoints-button"
                 onClick={onOpenEvacuationWaypoints}
                 className="h-7 px-2 rounded-[10px] rm-liquid-card hover:bg-white text-[#141619] text-[10.5px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors"
                 title="Open step-by-step OSRM evacuation waypoints modal for printing and export"
@@ -558,6 +560,7 @@ export const GlobalDisasterTrackerDock: React.FC<GlobalDisasterTrackerDockProps>
 
               <button
                 type="button"
+                data-guide-id="pin-volunteer-camp-button"
                 onClick={openReportForm}
                 className="h-7 px-2 rounded-[10px] rm-liquid-card hover:bg-white text-[#141619] text-[10.5px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors"
                 title="Pin a live crowdsourced / volunteer relief camp anywhere in the world"

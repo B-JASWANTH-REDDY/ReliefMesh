@@ -200,7 +200,7 @@ export const OrdersTable: React.FC<OrdersTableProps> = React.memo(
     return (
       <div className="fixed inset-0 pt-[108px] lg:pt-[76px] pb-4 px-3 sm:px-6 overflow-hidden z-20 rm-liquid-backdrop flex gap-4">
         {/* Main Liquid Frosted Glass Audit Table */}
-        <div className="flex-1 min-w-0 max-w-[1380px] mx-auto rounded-[24px] rm-liquid-surface flex flex-col overflow-hidden">
+        <div data-guide-id="orders-delivery-proof-table" className="flex-1 min-w-0 max-w-[1380px] mx-auto rounded-[24px] rm-liquid-surface flex flex-col overflow-hidden">
           <div className="px-5 py-4 rm-liquid-header flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[10px] font-mono-num uppercase tracking-[0.06em] text-[#0b2cf2] font-semibold truncate">

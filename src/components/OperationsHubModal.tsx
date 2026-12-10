@@ -361,6 +361,7 @@ export const OperationsHubModal: React.FC<OperationsHubModalProps> = ({
               <button
                 key={tItem.id}
                 type="button"
+                data-guide-id={`ops-hub-${tItem.id}-tab`}
                 onClick={() => {
                   setTab(tItem.id);
                   setStatusBanner(null);

@@ -30,6 +30,8 @@ interface BottomDockProps {
   lastTiming?: CoordinationTimingMetric | null;
   onSelectEntity: (entity: SelectedMapEntity) => void;
   onInspectEvidence: (ids?: string[]) => void;
+  externalLeftTab?: 'agents' | 'fleet';
+  onLeftTabChange?: (tab: 'agents' | 'fleet') => void;
 }
 
 const ROLE_DOT: Record<AgentRole, string> = {
@@ -63,8 +65,15 @@ export const BottomDock: React.FC<BottomDockProps> = React.memo(
     lastTiming,
     onSelectEntity,
     onInspectEvidence,
+    externalLeftTab,
+    onLeftTabChange,
   }) => {
-    const [leftTab, setLeftTab] = useState<'agents' | 'fleet'>('agents');
+    const [internalLeftTab, setInternalLeftTab] = useState<'agents' | 'fleet'>('agents');
+    const leftTab = externalLeftTab ?? internalLeftTab;
+    const setLeftTab = (next: 'agents' | 'fleet') => {
+      setInternalLeftTab(next);
+      onLeftTabChange?.(next);
+    };
     const [rightDeck, setRightDeck] = useState<'camps' | 'warehouses'>('camps');
     const [deckOffset, setDeckOffset] = useState(0);
 
@@ -482,7 +491,10 @@ export const BottomDock: React.FC<BottomDockProps> = React.memo(
           className="hidden md:grid fixed left-0 right-0 bottom-0 px-3 sm:px-4 md:grid-cols-2 lg:grid-cols-[1.08fr_1fr_1fr_0.96fr] gap-3 items-end z-22 pointer-events-none"
         >
           {/* COLUMN 1: Flush Frosted Card (Live 4-Agent Stream / Fleet) aligned to var(--dock-card-h) */}
-          <article className="pointer-events-auto relative rounded-t-[20px] rm-glass-card border-b-0 h-[var(--dock-card-h)] flex flex-col overflow-hidden">
+          <article
+            data-guide-id="bottom-dock-agents-tab"
+            className="pointer-events-auto relative rounded-t-[20px] rm-glass-card border-b-0 h-[var(--dock-card-h)] flex flex-col overflow-hidden"
+          >
             {/* Compact Header with Inline Agents/Fleet Toggle & Evidence Badge */}
             <div className="px-3.5 py-2 flex items-center justify-between gap-2 border-b border-black/6 shrink-0">
               <div className="min-w-0">
@@ -511,6 +523,7 @@ export const BottomDock: React.FC<BottomDockProps> = React.memo(
                   </button>
                   <button
                     type="button"
+                    data-guide-id="bottom-dock-fleet-tab"
                     onClick={() => setLeftTab('fleet')}
                     className={`px-2 py-0.5 rounded-full text-[9.5px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                       leftTab === 'fleet'
@@ -530,6 +543,7 @@ export const BottomDock: React.FC<BottomDockProps> = React.memo(
                 ) : (
                   <button
                     type="button"
+                    data-guide-id="evidence-drawer-button"
                     onClick={() => onInspectEvidence()}
                     className="text-[9.5px] font-mono-num px-2 py-0.5 rounded-full bg-[#0b2cf2]/12 text-[#0b2cf2] font-semibold hover:bg-[#0b2cf2]/20 cursor-pointer shrink-0"
                   >
@@ -676,6 +690,7 @@ export const BottomDock: React.FC<BottomDockProps> = React.memo(
             return (
               <article
                 key={`${card.kind}-${card.id}`}
+                data-guide-id={idx === 0 ? 'bottom-dock-camps' : undefined}
                 onClick={() => onSelectEntity({ kind: card.kind, id: card.id })}
                 className={`${
                   idx === 0 ? 'flex' : 'hidden lg:flex'

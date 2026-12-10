@@ -1,5 +1,5 @@
 import React, { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Route, Routes, useNavigate } from 'react-router-dom';
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BottomDock } from './components/BottomDock.tsx';
 import {
@@ -13,6 +13,7 @@ import { FloatingDetailCard } from './components/FloatingDetailCard.tsx';
 import { KpiHeader } from './components/KpiHeader.tsx';
 import { MapControlsDock } from './components/MapControlsDock.tsx';
 import type { OpsHubTab } from './components/OperationsHubModal.tsx';
+import { ReliefMeshGuideOrb } from './components/ReliefMeshGuideOrb.tsx';
 import { WeatherOverlayWidget } from './components/WeatherOverlayWidget.tsx';
 
 // Code-split secondary drawers, modals, and route views for lean initial bundle & faster paint
@@ -220,6 +221,7 @@ class CommandErrorBoundary extends Component<
 function ReliefMeshShell() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const browserOnline = useOnlineStatus();
 
   // Default launch mode: REAL_CONNECTED (all real places with real data only)
@@ -248,6 +250,7 @@ function ReliefMeshShell() {
   const [driverPreviewOpen, setDriverPreviewOpen] = useState(false);
   const [opsHubOpen, setOpsHubOpen] = useState(false);
   const [opsHubTab, setOpsHubTab] = useState<OpsHubTab>('frontier');
+  const [bottomDockTab, setBottomDockTab] = useState<'agents' | 'fleet'>('agents');
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [evidenceHighlightIds, setEvidenceHighlightIds] = useState<string[] | undefined>(undefined);
   const [deliveryProofOrderId, setDeliveryProofOrderId] = useState<string | null>(null);
@@ -2120,6 +2123,8 @@ function ReliefMeshShell() {
                     lastTiming={isDemo ? demoWorld.lastCoordinationTiming : undefined}
                     onSelectEntity={handleSelectEntity}
                     onInspectEvidence={handleOpenEvidence}
+                    externalLeftTab={bottomDockTab}
+                    onLeftTabChange={setBottomDockTab}
                   />
                 </>
               }
@@ -2162,6 +2167,26 @@ function ReliefMeshShell() {
           </Routes>
         </Suspense>
       </main>
+
+      {/* Offline, Page-Aware Interactive ReliefMesh Guide Orb */}
+      <ReliefMeshGuideOrb
+        currentRoute={
+          location.pathname === '/inventory' || location.pathname === '/orders'
+            ? location.pathname
+            : '/'
+        }
+        onNavigateRoute={(route) => navigate(route)}
+        onOpenIncidentsDrawer={() => setIncidentsDrawerOpen(true)}
+        onOpenDriverPreview={() => setDriverPreviewOpen(true)}
+        onOpenRegisterAsset={() => setRegisterAssetOpen(true)}
+        onOpenEvacuationWaypoints={() => setEvacuationWaypointsOpen(true)}
+        onOpenEvidenceDrawer={() => handleOpenEvidence()}
+        onOpenOpsHubTab={(tab) => {
+          setOpsHubTab(tab);
+          setOpsHubOpen(true);
+        }}
+        onSelectBottomDockTab={(tab) => setBottomDockTab(tab)}
+      />
     </div>
   );
 }

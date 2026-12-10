@@ -86,6 +86,7 @@ export const IncidentSosDrawer: React.FC<IncidentSosDrawerProps> = ({
       onClick={onClose}
     >
       <div
+        data-guide-id="incident-sos-drawer"
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-[450px] h-full rm-liquid-surface sm:rounded-l-[24px] flex flex-col overflow-hidden"
       >

@@ -54,6 +54,7 @@ export const MapControlsDock: React.FC<MapControlsDockProps> = React.memo(
         >
           <button
             type="button"
+            data-guide-id="map-3d-toggle"
             onClick={onToggle3D}
             title="Toggle 3D Perspective Tilt"
             className={`${btnBase} ${
@@ -103,6 +104,7 @@ export const MapControlsDock: React.FC<MapControlsDockProps> = React.memo(
           {onLocateMe && (
             <button
               type="button"
+              data-guide-id="map-gps-locate"
               disabled={gpsLocating}
               onClick={onLocateMe}
               title="Pin My Live Device GPS Location"
@@ -133,6 +135,7 @@ export const MapControlsDock: React.FC<MapControlsDockProps> = React.memo(
 
           <button
             type="button"
+            data-guide-id="map-layer-switcher"
             onClick={() => setLayersOpen((p) => !p)}
             title="Geospatial Layers & Provenance (10 Layers)"
             aria-label="Geospatial Layers"

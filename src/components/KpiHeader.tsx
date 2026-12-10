@@ -411,18 +411,18 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
             aria-label="Primary Navigation"
             className="pointer-events-auto hidden md:inline-flex items-center gap-1 p-1 rounded-full rm-glass-pill shrink-0"
           >
-            <NavLink to="/" end className={navTabClass}>
+            <NavLink to="/" end data-guide-id="nav-live-map" className={navTabClass}>
               <span>{t.navLive === 'LIVE OPERATIONS' ? 'Live Map' : t.navLive}</span>
             </NavLink>
 
-            <NavLink to="/inventory" className={navTabClass}>
+            <NavLink to="/inventory" data-guide-id="nav-inventory" className={navTabClass}>
               <span>{t.navInventory === 'INVENTORY & SUPPLIERS' ? 'Inventory' : t.navInventory}</span>
               <span className="w-5 h-5 rounded-full bg-white/25 inline-flex items-center justify-center text-[10px] font-mono-num">
                 {onlineWarehousesCount}
               </span>
             </NavLink>
 
-            <NavLink to="/orders" className={navTabClass}>
+            <NavLink to="/orders" data-guide-id="nav-orders" className={navTabClass}>
               <span>{t.navOrders === 'RELIEF ORDERS' ? 'Orders' : t.navOrders}</span>
               <span className="w-5 h-5 rounded-full bg-white/25 inline-flex items-center justify-center text-[10px] font-mono-num">
                 {pendingOrdersCount > 0 ? `${pendingOrdersCount}!` : '✓'}
@@ -465,6 +465,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
             {/* Live SOS & GDACS Alerts Bell Button */}
             <button
               type="button"
+              data-guide-id="header-alerts-bell"
               onClick={() => {
                 setOpenMenu(null);
                 onOpenIncidentsDrawer();
@@ -485,6 +486,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
             {/* Operations Hub */}
             <button
               type="button"
+              data-guide-id="header-ops-hub-button"
               onClick={() => {
                 setOpenMenu(null);
                 onOpenOpsHub();
@@ -501,7 +503,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
             </button>
 
             {/* Hands-Free Voice Dispatch Mic */}
-            <div className="hidden sm:inline-flex items-center rounded-full rm-glass-pill overflow-hidden shrink-0">
+            <div data-guide-id="header-voice-dispatch" className="hidden sm:inline-flex items-center rounded-full rm-glass-pill overflow-hidden shrink-0">
               <button
                 type="button"
                 onClick={onToggleVoiceDispatch}
@@ -531,6 +533,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
             {/* Field Driver Console / Live SOS Button */}
             <button
               type="button"
+              data-guide-id="header-driver-button"
               onClick={() => {
                 setOpenMenu(null);
                 onOpenDriverPreview();
@@ -544,7 +547,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
             </button>
 
             {/* Quick-Dispatch Split Emergency Pill Button */}
-            <div className="inline-flex items-center rounded-full bg-[#0b2cf2] shadow-[0_8px_20px_rgba(11,44,242,0.32)] border border-white/25 overflow-hidden shrink-0">
+            <div data-guide-id="header-quick-dispatch-button" className="inline-flex items-center rounded-full bg-[#0b2cf2] shadow-[0_8px_20px_rgba(11,44,242,0.32)] border border-white/25 overflow-hidden shrink-0">
               <button
                 type="button"
                 disabled={isBusy}
@@ -586,6 +589,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
             {/* Weather Pill */}
             <button
               type="button"
+              data-guide-id="header-weather-kpi"
               onClick={() => setOpenMenu(openMenu === 'telemetry' ? null : 'telemetry')}
               aria-label="Live Weather and KPIs"
               className="h-[34px] sm:h-[36px] px-2.5 sm:px-3 rounded-full rm-glass-pill text-white text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
@@ -603,6 +607,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
             {/* Settings Button */}
             <button
               type="button"
+              data-guide-id="header-settings-button"
               aria-label="Workspace Settings"
               onClick={() => setOpenMenu(openMenu === 'settings' ? null : 'settings')}
               className={`w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-full rm-glass-pill text-white flex items-center justify-center cursor-pointer transition-transform shrink-0 ${
@@ -965,6 +970,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
               {/* Global Multi-Region & Any-City Search Trigger */}
               <button
                 type="button"
+                data-guide-id="header-region-switcher"
                 onClick={() => setOpenMenu(openMenu === 'region' ? null : 'region')}
                 className="h-[34px] px-3 rounded-full bg-[#141618] hover:bg-[#0b2cf2] text-white text-[11.5px] sm:text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-md transition-colors cursor-pointer"
               >
@@ -991,6 +997,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = React.memo(
 
                   <button
                     type="button"
+                    data-guide-id="register-asset-button"
                     onClick={onOpenRegisterAsset}
                     className="h-[34px] px-3 rounded-full rm-glass-pill text-white text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer hover:bg-white/20"
                   >
