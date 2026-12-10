@@ -33,9 +33,18 @@ export default function handler(req: ApiRequest, res: ApiResponse): void {
     JSON.stringify({
       ok: true,
       service: 'reliefmesh-ai',
-      version: '2.4.0',
+      version: '2.5.0',
       hasGeminiKey,
       model,
+      subsystems: {
+        disastersCache3MinTtl: true,
+        sheltersOverpass24hGridCache: true,
+        frontierEngine17Layers: true,
+        capEdxlFhirStandards: true,
+        osrmHazardAvoidanceRouting: true,
+        webCryptoQrHandshake: true,
+        dtnBundleProtocolV7: true,
+      },
       timestamp: new Date().toISOString(),
     }),
   );

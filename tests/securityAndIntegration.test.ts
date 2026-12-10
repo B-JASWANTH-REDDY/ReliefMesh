@@ -25,6 +25,9 @@ import routeHandler from '../api/route.ts';
 import alertsHandler from '../api/alerts.ts';
 import coordinateHandler from '../api/coordinate.ts';
 import healthHandler from '../api/health.ts';
+import campsHandler, { resetVolunteerCampsForTest } from '../api/camps.ts';
+import sheltersHandler from '../api/shelters.ts';
+import disastersHandler from '../api/disasters.ts';
 
 function createMockReqRes(options: {
   method: string;
@@ -409,5 +412,121 @@ describe('API Route Integration Tests (Validation, Methods, Responses)', () => {
     expect(proposalEvt?.proposal.destinationCampName).toBe('Secunderabad Flood Evacuation Shelter');
     expect(proposalEvt?.proposal.safetyEvaluation.verdict).toBeDefined();
     expect(events.some((e) => e.type === 'complete')).toBe(true);
+  });
+
+  it('handles crowdsourced volunteer relief camps creation, radius filtering, and community upvote verification on /api/camps', async () => {
+    resetVolunteerCampsForTest();
+
+    const createCtx = createMockReqRes({
+      method: 'POST',
+      url: '/api/camps',
+      body: {
+        name: 'St. Mary High Ground Evacuation Center',
+        country: 'India',
+        region: 'Hyderabad',
+        coordinates: [17.385, 78.4867],
+        capacityStatus: 'open',
+        supplies: { water: true, food: true, medical: true, power: false },
+        reportedBy: 'Field Volunteer HYD',
+        contactOrNote: 'Entry via Gate B',
+      },
+    });
+    await campsHandler(createCtx.req, createCtx.res);
+    expect(createCtx.getStatus()).toBe(201);
+    const createdCamp = createCtx.getJson().camp;
+    expect(createdCamp.id).toMatch(/^VCAMP-/);
+    expect(createdCamp.verifiedByCommunity).toBe(false);
+
+    // Upvote twice so total upvotes reaches 3 and verifiedByCommunity flips to true
+    for (let i = 0; i < 2; i += 1) {
+      const upvoteCtx = createMockReqRes({
+        method: 'POST',
+        url: '/api/camps',
+        body: { action: 'UPVOTE', campId: createdCamp.id },
+      });
+      await campsHandler(upvoteCtx.req, upvoteCtx.res);
+      expect(upvoteCtx.getStatus()).toBe(200);
+    }
+
+    const listCtx = createMockReqRes({
+      method: 'GET',
+      url: '/api/camps?lat=17.385&lng=78.4867&radiusKm=25',
+    });
+    await campsHandler(listCtx.req, listCtx.res);
+    expect(listCtx.getStatus()).toBe(200);
+    expect(listCtx.getJson().camps[0].verifiedByCommunity).toBe(true);
+  });
+
+  it('serves all 17-Layer Frontier Resilience & Swarm endpoints on /api/v1/frontier/*', async () => {
+    // 1. GET /api/v1/frontier/fhir-bundle
+    const fhirCtx = createMockReqRes({
+      method: 'GET',
+      url: '/api/v1/frontier/fhir-bundle?region=Hyderabad',
+    });
+    await v1Handler(fhirCtx.req, fhirCtx.res);
+    expect(fhirCtx.getStatus()).toBe(200);
+    expect(fhirCtx.getJson().resourceType).toBe('Bundle');
+    expect(fhirCtx.getJson().entry[0].resource.measure).toContain('hl7.org/fhir');
+
+    // 2. GET /api/v1/frontier/edxl-envelope (JSON mode)
+    const edxlCtx = createMockReqRes({
+      method: 'GET',
+      url: '/api/v1/frontier/edxl-envelope?region=Hyderabad&format=json',
+    });
+    await v1Handler(edxlCtx.req, edxlCtx.res);
+    expect(edxlCtx.getStatus()).toBe(200);
+    expect(edxlCtx.getJson().standard).toContain('OASIS EDXL-DE 2.0');
+    expect(edxlCtx.getJson().xml).toContain('<EDXLDistribution');
+
+    // 3. POST /api/v1/frontier/verify-handshake (GENERATE + VERIFY roundtrip)
+    const genCtx = createMockReqRes({
+      method: 'POST',
+      url: '/api/v1/frontier/verify-handshake',
+      body: {
+        mode: 'GENERATE',
+        orderId: 'ORD-HYD-101',
+        campId: 'CAMP-HYD-01',
+        campName: 'Secunderabad Flood Evacuation Shelter',
+        cargoSummary: '50 Med Kits, 2000L Water',
+      },
+    });
+    await v1Handler(genCtx.req, genCtx.res);
+    expect(genCtx.getStatus()).toBe(200);
+    const signedHandshake = genCtx.getJson();
+    expect(signedHandshake.sha256DigestHex).toMatch(/^[0-9a-f]{64}$/);
+
+    const verifyCtx = createMockReqRes({
+      method: 'POST',
+      url: '/api/v1/frontier/verify-handshake',
+      body: {
+        mode: 'VERIFY',
+        ...signedHandshake,
+      },
+    });
+    await v1Handler(verifyCtx.req, verifyCtx.res);
+    expect(verifyCtx.getStatus()).toBe(200);
+    expect(verifyCtx.getJson().valid).toBe(true);
+
+    // 4. POST /api/v1/frontier/dtn-bundle
+    const dtnCtx = createMockReqRes({
+      method: 'POST',
+      url: '/api/v1/frontier/dtn-bundle',
+      body: { regionName: 'Hyderabad' },
+    });
+    await v1Handler(dtnCtx.req, dtnCtx.res);
+    expect(dtnCtx.getStatus()).toBe(200);
+    expect(dtnCtx.getJson().bundle.bpVersion).toBe(7);
+
+    // 5. Rejects invalid methods on /api/disasters and invalid coords on /api/shelters
+    const badDisastersMethod = createMockReqRes({ method: 'DELETE', url: '/api/disasters' });
+    await disastersHandler(badDisastersMethod.req, badDisastersMethod.res);
+    expect(badDisastersMethod.getStatus()).toBe(405);
+
+    const badSheltersCoords = createMockReqRes({
+      method: 'GET',
+      url: '/api/shelters?lat=999&lng=78.48',
+    });
+    await sheltersHandler(badSheltersCoords.req, badSheltersCoords.res);
+    expect(badSheltersCoords.getStatus()).toBe(400);
   });
 });

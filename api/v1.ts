@@ -259,7 +259,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   if (pathname === 'frontier/edxl-envelope' && method === 'GET') {
     const parsedUrl = new URL(rawUrl, 'http://localhost');
     const regionName = (parsedUrl.searchParams.get('region') || 'Active Operations Theater').slice(0, 80);
+    const format = (parsedUrl.searchParams.get('format') || 'xml').toLowerCase();
     const xml = buildOasisEdxlDistributionEnvelopeXml(getWorldState(), regionName);
+    if (format === 'json') {
+      sendJson(res, 200, {
+        standard: 'OASIS EDXL-DE 2.0 + CAP 1.2',
+        regionName,
+        xml,
+      });
+      return;
+    }
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.end(xml);
